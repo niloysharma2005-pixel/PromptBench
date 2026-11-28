@@ -71,10 +71,20 @@ This guide documents the end-to-end production deployment procedure for PromptBe
 | `GEMINI_MODEL` | `gemini-3.5-flash` | Plain text |
 | `ENV` | `production` | Plain text |
 | `RUN_LLM_TESTS` | `false` | Plain text |
-| `JUDGE_RUNS` | `3` | Plain text |
+| `JUDGE_RUNS` | `1` (free-tier default; see note below on raising to 3) | Plain text |
 | `RATE_LIMIT_MESSAGE` | `30/minute` | Plain text |
 | `RATE_LIMIT_SUBMIT` | `10/minute` | Plain text |
 | `CORS_ORIGINS` | `https://your-frontend.vercel.app` (update after Step 3) | Plain text |
+
+> [!NOTE]
+> **Free-Tier Quota & Raising `JUDGE_RUNS`**:
+> On the Google Gemini API Free Tier, daily limits (such as 20 Requests-Per-Day on preview models) mean multi-pass evaluation ($N=3$) can exhaust quota quickly. For free hosting on Render, `JUDGE_RUNS` defaults to `1` in `render.yaml` so each submission consumes exactly 1 evaluation call.
+>
+> **How to raise `JUDGE_RUNS` to 3 for production median aggregation**:
+> 1. Open your **Render Dashboard** and select `promptbench-backend`.
+> 2. Navigate to **Environment**.
+> 3. Change `JUDGE_RUNS` from `1` to `3` (ensure you have attached a Google Cloud billing account with Pay-as-you-go quota or switched to a model with sufficient daily allowance).
+> 4. Click **Save Changes** — Render will redeploy with 3-run median aggregation active.
 
 5. Click **Create Web Service**.
 6. Once deployed, verify health by calling:
