@@ -3,7 +3,14 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from backend.app.config import RATE_LIMIT_MESSAGE, RATE_LIMIT_SUBMIT, LLM_MODE, GEMINI_API_KEY
+from backend.app.config import (
+    RATE_LIMIT_MESSAGE,
+    RATE_LIMIT_SUBMIT,
+    DAILY_MESSAGE_LIMIT,
+    DAILY_SUBMIT_LIMIT,
+    LLM_MODE,
+    GEMINI_API_KEY
+)
 from backend.app.limiter import limiter
 from backend.app.db import get_db
 from backend.app.models import Submission, Question, TranscriptTurn, Evaluation
@@ -40,6 +47,22 @@ def create_submission(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Question not found"
+        )
+
+    # Per-user daily cap check on new submissions
+    today_utc_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    user_submissions_today = (
+        db.query(Submission)
+        .filter(
+            Submission.user_id == current_user.id,
+            Submission.started_at >= today_utc_start
+        )
+        .count()
+    )
+    if isinstance(user_submissions_today, (int, float)) and user_submissions_today >= DAILY_SUBMIT_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Daily submission limit reached ({DAILY_SUBMIT_LIMIT} submissions/day). Please try again tomorrow."
         )
     
     # Create submission
@@ -129,6 +152,24 @@ def add_message(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Submission is not in progress"
+        )
+
+    # Per-user daily cap on messages
+    today_utc_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    user_message_count = (
+        db.query(TranscriptTurn)
+        .join(Submission, Submission.id == TranscriptTurn.submission_id)
+        .filter(
+            Submission.user_id == current_user.id,
+            TranscriptTurn.role == "user",
+            TranscriptTurn.created_at >= today_utc_start
+        )
+        .count()
+    )
+    if isinstance(user_message_count, (int, float)) and user_message_count >= DAILY_MESSAGE_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Daily message limit reached ({DAILY_MESSAGE_LIMIT} messages/day). Please try again tomorrow."
         )
 
     def _save_turn_with_retry(sub_id: int, role: str, content: str) -> TranscriptTurn:
@@ -229,6 +270,24 @@ def submit_answer(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Submission has already been evaluated"
+        )
+
+    # Per-user daily cap on evaluations
+    today_utc_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    completed_submissions_today = (
+        db.query(Submission)
+        .filter(
+            Submission.user_id == current_user.id,
+            Submission.submitted_at != None,
+            Submission.submitted_at >= today_utc_start,
+            Submission.id != submission.id
+        )
+        .count()
+    )
+    if isinstance(completed_submissions_today, (int, float)) and completed_submissions_today >= DAILY_SUBMIT_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Daily submission limit reached ({DAILY_SUBMIT_LIMIT} evaluations/day). Please try again tomorrow."
         )
 
     # First submission or retry logic

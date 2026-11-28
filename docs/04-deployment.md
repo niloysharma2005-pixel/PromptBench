@@ -73,13 +73,17 @@ This guide documents the end-to-end production deployment procedure for PromptBe
 | `ENV` | `production` | Plain text |
 | `LLM_MODE` | `live` (refuses to start if set to `mock` under `production`; `RUN_LLM_TESTS` deprecated alias) | Plain text |
 | `JUDGE_RUNS` | `1` (free-tier default; see note below on raising to 3) | Plain text |
+| `DAILY_MESSAGE_LIMIT` | `40` (per-user daily message cap stored in DB) | Plain text |
+| `DAILY_SUBMIT_LIMIT` | `5` (per-user daily evaluation cap stored in DB) | Plain text |
 | `RATE_LIMIT_MESSAGE` | `30/minute` | Plain text |
 | `RATE_LIMIT_SUBMIT` | `10/minute` | Plain text |
 | `CORS_ORIGINS` | `https://your-frontend.vercel.app` (update after Step 3) | Plain text |
 
 > [!NOTE]
-> **Free-Tier Quota & Raising `JUDGE_RUNS`**:
-> On the Google Gemini API Free Tier, daily limits (such as 20 Requests-Per-Day on preview models) mean multi-pass evaluation ($N=3$) can exhaust quota quickly. For free hosting on Render, `JUDGE_RUNS` defaults to `1` in `render.yaml` so each submission consumes exactly 1 evaluation call.
+> **Free-Tier Quota, Daily Caps, & Raising `JUDGE_RUNS`**:
+> On the Google Gemini API Free Tier, daily limits (such as 20 Requests-Per-Day per preview model like `gemini-3.5-flash` or `gemini-3.6-flash`) mean unlimited multi-pass evaluations can exhaust quota quickly. PromptBench enforces two complementary defenses:
+> 1. **Per-user daily DB caps**: `DAILY_MESSAGE_LIMIT=40` (chat turns/user/day) and `DAILY_SUBMIT_LIMIT=5` (case submissions/user/day) prevent single-user runaway loops and return a friendly HTTP 429 when exhausted.
+> 2. **Evaluation passes (`JUDGE_RUNS`)**: Defaults to `1` in `render.yaml` for free deployments so each evaluated submission consumes exactly 1 call.
 >
 > **How to raise `JUDGE_RUNS` to 3 for production median aggregation**:
 > 1. Open your **Render Dashboard** and select `promptbench-backend`.

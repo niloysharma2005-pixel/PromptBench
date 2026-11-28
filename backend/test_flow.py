@@ -1736,6 +1736,63 @@ class PromptBenchTestCase(unittest.TestCase):
             eval_count = self.db.query(Evaluation).filter(Evaluation.submission_id == sub_id).count()
             self.assertEqual(eval_count, 0)
 
+    def test_daily_message_limit_enforced(self):
+        """Tests that per-user daily message limit returns 429 when cap is reached."""
+        if not self.has_real_db:
+            self.skipTest("Skipping DB integration test.")
+        token = self.get_token_for_user("limit_user_msg@example.com", "testpassword123", "Limit User Msg")
+        headers = {"Authorization": f"Bearer {token}"}
+
+        sub_res = self.client.post("/api/submissions", json={"question_id": self.question_id}, headers=headers)
+        sub_id = sub_res.json()["submission_id"]
+
+        with patch("backend.app.submissions.DAILY_MESSAGE_LIMIT", 2):
+            # Message 1: OK
+            res1 = self.client.post(
+                f"/api/submissions/{sub_id}/message",
+                json={"message": "First message"},
+                headers=headers
+            )
+            self.assertEqual(res1.status_code, 200)
+
+            # Message 2: OK
+            res2 = self.client.post(
+                f"/api/submissions/{sub_id}/message",
+                json={"message": "Second message"},
+                headers=headers
+            )
+            self.assertEqual(res2.status_code, 200)
+
+            # Message 3: Exceeds cap (2) -> 429
+            res3 = self.client.post(
+                f"/api/submissions/{sub_id}/message",
+                json={"message": "Third message"},
+                headers=headers
+            )
+            self.assertEqual(res3.status_code, 429)
+            self.assertIn("Daily message limit reached (2 messages/day)", res3.json()["detail"])
+
+    def test_daily_submit_limit_enforced(self):
+        """Tests that per-user daily submission limit returns 429 when cap is reached."""
+        if not self.has_real_db:
+            self.skipTest("Skipping DB integration test.")
+        token = self.get_token_for_user("limit_user_sub@example.com", "testpassword123", "Limit User Sub")
+        headers = {"Authorization": f"Bearer {token}"}
+
+        with patch("backend.app.submissions.DAILY_SUBMIT_LIMIT", 2):
+            # Submission 1: OK
+            s1 = self.client.post("/api/submissions", json={"question_id": self.question_id}, headers=headers)
+            self.assertEqual(s1.status_code, 201)
+
+            # Submission 2: OK
+            s2 = self.client.post("/api/submissions", json={"question_id": self.question_id}, headers=headers)
+            self.assertEqual(s2.status_code, 201)
+
+            # Submission 3: Exceeds cap (2) -> 429
+            s3 = self.client.post("/api/submissions", json={"question_id": self.question_id}, headers=headers)
+            self.assertEqual(s3.status_code, 429)
+            self.assertIn("Daily submission limit reached (2 submissions/day)", s3.json()["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

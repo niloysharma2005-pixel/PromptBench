@@ -125,6 +125,8 @@ docker-compose up --build
 | `ENV` | Backend | Runtime environment (`development`, `testing`, `production`) | `development` |
 | `LLM_MODE` | Backend | LLM execution mode: `live` (calls Gemini API) or `mock` (offline simulation; `RUN_LLM_TESTS` deprecated alias) | `live` |
 | `JUDGE_RUNS` | Backend | Sequential judge evaluations per submission | `3` (`1` during tests) |
+| `DAILY_MESSAGE_LIMIT` | Backend | Daily per-user helper assistant message cap | `40` |
+| `DAILY_SUBMIT_LIMIT` | Backend | Daily per-user case evaluation cap | `5` |
 | `CORS_ORIGINS` | Backend | Comma-separated allowed CORS origins | `http://localhost:5173,http://127.0.0.1:5173` |
 | `VITE_API_URL` | Frontend | Backend API base URL for client requests | `http://localhost:8000/api` |
 

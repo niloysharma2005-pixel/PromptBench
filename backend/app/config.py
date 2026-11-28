@@ -33,6 +33,8 @@ RUN_LLM_TESTS = (LLM_MODE == "live")
 
 RATE_LIMIT_MESSAGE = os.getenv("RATE_LIMIT_MESSAGE", "30/minute")
 RATE_LIMIT_SUBMIT = os.getenv("RATE_LIMIT_SUBMIT", "10/minute")
+DAILY_MESSAGE_LIMIT = int(os.getenv("DAILY_MESSAGE_LIMIT", "40"))
+DAILY_SUBMIT_LIMIT = int(os.getenv("DAILY_SUBMIT_LIMIT", "5"))
 JUDGE_RUNS = int(os.getenv("JUDGE_RUNS", "1" if os.getenv("ENV") == "testing" else "3"))
 
 # Backward compatibility aliases
