@@ -128,6 +128,25 @@ This guide documents the end-to-end production deployment procedure for PromptBe
 
 ---
 
+## Step 5: Verify Your Deployment (Smoke Script)
+
+PromptBench includes an automated, non-destructive post-deployment smoke verification tool in `backend/tools/smoke_deployed.py`:
+- Validates system health and database connectivity (`GET /health`).
+- Checks CORS preflight handling from your frontend origin (`OPTIONS /api/questions`).
+- Registers and authenticates a throwaway smoke test user (`POST /api/auth/signup`, `POST /api/auth/login`).
+- Asserts that all 8 seeded case studies are present and accessible (`GET /api/questions`).
+- Makes no LLM calls (consumes no Gemini API quota).
+
+```bash
+# Run against your production deployment:
+python backend/tools/smoke_deployed.py https://promptbench-api.onrender.com --origin https://promptbench-app.vercel.app
+
+# Run against a local development server:
+python backend/tools/smoke_deployed.py http://localhost:8000 --origin http://localhost:5173
+```
+
+---
+
 ## Operational Runbooks & Rollback Procedures
 
 ### Rollback Runbook

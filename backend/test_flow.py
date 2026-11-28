@@ -1532,6 +1532,99 @@ class PromptBenchTestCase(unittest.TestCase):
         q_seeded_count_after = self.db.query(Question).filter(Question.slug.in_(seeded_slugs)).count()
         self.assertEqual(q_seeded_count_after, 8)
 
+    def test_smoke_deployed_check_health(self):
+        from unittest.mock import MagicMock
+        from backend.tools.smoke_deployed import check_health
+
+        mock_session = MagicMock()
+        # 1. Success case
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {"status": "ok", "database": "connected"}
+        mock_session.get.return_value = mock_resp
+
+        res = check_health("http://testserver", mock_session)
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["database"], "connected")
+
+        # 2. Degraded database failure case
+        mock_resp.json.return_value = {"status": "degraded", "database": "connection refused"}
+        with self.assertRaises(RuntimeError):
+            check_health("http://testserver", mock_session)
+
+        # 3. HTTP 500 error case
+        mock_resp.status_code = 500
+        mock_resp.text = "Internal Server Error"
+        with self.assertRaises(RuntimeError):
+            check_health("http://testserver", mock_session)
+
+    def test_smoke_deployed_cors_preflight(self):
+        from unittest.mock import MagicMock
+        from backend.tools.smoke_deployed import check_cors_preflight
+
+        mock_session = MagicMock()
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {"access-control-allow-origin": "https://promptbench.vercel.app"}
+        mock_session.options.return_value = mock_resp
+
+        # Valid origin match
+        origin = check_cors_preflight("http://testserver", "https://promptbench.vercel.app", mock_session)
+        self.assertEqual(origin, "https://promptbench.vercel.app")
+
+        # Wildcard origin match
+        mock_resp.headers = {"access-control-allow-origin": "*"}
+        origin = check_cors_preflight("http://testserver", "https://promptbench.vercel.app", mock_session)
+        self.assertEqual(origin, "*")
+
+        # Rejected origin
+        mock_resp.headers = {"access-control-allow-origin": "https://other-domain.com"}
+        with self.assertRaises(RuntimeError):
+            check_cors_preflight("http://testserver", "https://promptbench.vercel.app", mock_session)
+
+    def test_smoke_deployed_auth_flow(self):
+        from unittest.mock import MagicMock
+        from backend.tools.smoke_deployed import register_and_login_throwaway_user
+
+        mock_session = MagicMock()
+        signup_resp = MagicMock()
+        signup_resp.status_code = 201
+
+        login_resp = MagicMock()
+        login_resp.status_code = 200
+        login_resp.json.return_value = {"token": "mocked-jwt-token-string"}
+
+        mock_session.post.side_effect = [signup_resp, login_resp]
+
+        email, token = register_and_login_throwaway_user("http://testserver", mock_session)
+        self.assertTrue(email.startswith("smoke_test_"))
+        self.assertEqual(token, "mocked-jwt-token-string")
+
+        # Missing token raises RuntimeError
+        login_resp.json.return_value = {}
+        mock_session.post.side_effect = [signup_resp, login_resp]
+        with self.assertRaises(RuntimeError):
+            register_and_login_throwaway_user("http://testserver", mock_session)
+
+    def test_smoke_deployed_questions_count(self):
+        from unittest.mock import MagicMock
+        from backend.tools.smoke_deployed import check_questions_count
+
+        mock_session = MagicMock()
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = [{"id": i, "slug": f"case-{i}"} for i in range(8)]
+        mock_session.get.return_value = mock_resp
+
+        # Exactly 8 cases passes
+        questions = check_questions_count("http://testserver", "mock-token", mock_session, expected_count=8)
+        self.assertEqual(len(questions), 8)
+
+        # Mismatched count raises RuntimeError
+        mock_resp.json.return_value = [{"id": i} for i in range(5)]
+        with self.assertRaises(RuntimeError):
+            check_questions_count("http://testserver", "mock-token", mock_session, expected_count=8)
+
 
 if __name__ == "__main__":
     unittest.main()
