@@ -1625,6 +1625,15 @@ class PromptBenchTestCase(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             check_questions_count("http://testserver", "mock-token", mock_session, expected_count=8)
 
+    def test_python_interpreter_satisfies_requirements_lock(self):
+        """Verifies that the current Python interpreter satisfies requirements.lock (>= 3.12)."""
+        import sys
+        self.assertGreaterEqual(
+            sys.version_info[:2],
+            (3, 12),
+            f"Python {sys.version.split()[0]} is incompatible with backend/requirements.lock (Deprecated==3.0.1 requires >= 3.12)"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

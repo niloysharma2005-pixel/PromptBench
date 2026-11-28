@@ -65,6 +65,7 @@ This guide documents the end-to-end production deployment procedure for PromptBe
 
 | Variable | Recommended Value | Secret / Sync |
 | :--- | :--- | :--- |
+| `PYTHON_VERSION` | `3.14` (matches requirements.lock requirements $\ge 3.12$) | Plain text |
 | `DATABASE_URL` | Neon pooled connection string (`sslmode=require`) | `sync: false` (Secret) |
 | `JWT_SECRET_KEY` | Generate via `openssl rand -hex 32` | `sync: false` (Secret) |
 | `GEMINI_API_KEY` | Your Google AI Studio API key | `sync: false` (Secret) |

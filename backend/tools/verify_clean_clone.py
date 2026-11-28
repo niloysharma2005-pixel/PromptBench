@@ -36,6 +36,13 @@ def main():
     test_scratch_url = f"postgresql://postgres:postgres@localhost:5432/{test_scratch_db}"
 
     try:
+        # 0. Verify Python interpreter satisfies requirements.lock (>=3.12, e.g. Deprecated==3.0.1)
+        print("\n[Step 0/8] Verifying Python interpreter satisfies backend/requirements.lock...")
+        if sys.version_info < (3, 12):
+            print(f"FAILED: Python interpreter {sys.version.split()[0]} does not satisfy backend/requirements.lock (requires Python >= 3.12).")
+            return 1
+        print(f"Python interpreter {sys.version.split()[0]} satisfies requirements.lock (>= 3.12, built with 3.14).")
+
         # 1. Clone remote branch
         print(f"\n[Step 1/7] Cloning branch cleanup/recruiter-ready to {clone_dir}...")
         clone_cmd = f'git clone --branch cleanup/recruiter-ready https://github.com/niloysharma2005-pixel/PromptBench.git "{clone_dir}"'
