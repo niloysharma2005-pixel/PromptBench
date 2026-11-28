@@ -50,7 +50,7 @@ def run_calibration(runs=3, sleep=2.0, force=False):
     logger.info("=== Starting PromptBench Judge AI Calibration Suite ===")
     logger.info(f"Model: {GEMINI_MODEL} | Prompt Version: {PROMPT_VERSION} | JUDGE_RUNS: {runs} | Sleep Pacing: {sleep}s")
 
-    is_dummy_key = not GEMINI_API_KEY or GEMINI_API_KEY == "dummy_api_key" or "dummy" in GEMINI_API_KEY.lower()
+    is_dummy_key = not GEMINI_API_KEY or "dummy" in GEMINI_API_KEY.lower()
     if not RUN_LLM_TESTS or is_dummy_key:
         logger.error("FATAL: Real GEMINI_API_KEY is not configured or RUN_LLM_TESTS is False.")
         sys.exit(1)

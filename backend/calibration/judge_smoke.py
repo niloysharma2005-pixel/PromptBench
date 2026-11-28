@@ -63,7 +63,7 @@ def main():
     logger.info(f"Configuration: runs={args.runs}, sleep={args.sleep}s")
 
     # Check key and environment
-    is_dummy_key = not GEMINI_API_KEY or GEMINI_API_KEY == "dummy_api_key" or "dummy" in GEMINI_API_KEY.lower()
+    is_dummy_key = not GEMINI_API_KEY or "dummy" in GEMINI_API_KEY.lower()
     if not RUN_LLM_TESTS or is_dummy_key:
         logger.error(
             "REAL GEMINI API KEY UNAVAILABLE: "
