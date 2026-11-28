@@ -8,6 +8,7 @@ seeding, full pytest suite, and frontend Vite build.
 
 import os
 import sys
+import time
 import shutil
 import tempfile
 import subprocess
@@ -120,13 +121,14 @@ def main():
             return 1
 
         # 9. Run frontend build
-        print("\n[Step 8/8] Running frontend build (npm run build)...")
-        src_nm = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "node_modules"))
-        dst_nm = os.path.join(clone_dir, "frontend", "node_modules")
-        if os.path.exists(src_nm) and not os.path.exists(dst_nm):
-            run_cmd(f'cmd /c "mklink /J \"{dst_nm}\" \"{src_nm}\""')
-        npm_cmd = 'cmd /c "npm run build"'
+        print("\n[Step 8/8] Running frontend clean build without junction (npm ci && npm run build)...")
+        npm_start = time.time()
+        npm_cmd = 'cmd /c "npm ci && npm run build"'
         ok, out, err = run_cmd(npm_cmd, cwd=os.path.join(clone_dir, "frontend"), env=base_env)
+        npm_duration = time.time() - npm_start
+        print(f"Frontend npm ci && npm run build finished in {npm_duration:.2f}s.")
+        if npm_duration > 600:
+            print(f"NOTICE: npm ci took longer than 10 minutes ({npm_duration:.2f}s).")
         if not ok:
             return 1
 
