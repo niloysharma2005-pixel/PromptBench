@@ -45,7 +45,7 @@ This guide documents the end-to-end production deployment procedure for PromptBe
    postgresql://user:password@ep-sample-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
    ```
    > [!IMPORTANT]
-   > Always verify that `?sslmode=require` is present at the end of your connection string. Neon strictly requires TLS-encrypted connections.
+   > Verify that `?sslmode=require` is present at the end of your connection string. Neon strictly requires TLS-encrypted connections.
 
 ---
 
