@@ -11,6 +11,52 @@ from backend.app.config import GEMINI_API_KEY, GEMINI_MODEL
 
 logger = logging.getLogger("llm_client")
 
+class LLMQuotaExceededError(Exception):
+    def __init__(
+        self,
+        message: str = "The AI service has reached its daily free limit. Please try again later.",
+        retry_after: Optional[int] = None
+    ):
+        super().__init__(message)
+        self.message = message
+        self.retry_after = retry_after
+
+def is_quota_error(exc: Exception) -> bool:
+    if isinstance(exc, LLMQuotaExceededError):
+        return True
+    err_str = str(exc).lower()
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    return (
+        code == 429
+        or "429" in err_str
+        or "resource_exhausted" in err_str
+        or "quota" in err_str
+        or "rate limit" in err_str
+        or "daily free limit" in err_str
+    )
+
+def extract_retry_after(exc: Exception) -> Optional[int]:
+    if isinstance(exc, LLMQuotaExceededError) and exc.retry_after is not None:
+        return exc.retry_after
+    headers = getattr(exc, "headers", None)
+    if not headers and hasattr(exc, "response") and hasattr(getattr(exc, "response"), "headers"):
+        headers = getattr(exc.response, "headers")
+    if headers and hasattr(headers, "get"):
+        ra = headers.get("retry-after") or headers.get("Retry-After")
+        if ra:
+            try:
+                return int(ra)
+            except (ValueError, TypeError):
+                pass
+    err_str = str(exc)
+    match = re.search(r"retry\s+after\s+(\d+)\s*s?", err_str, re.IGNORECASE)
+    if match:
+        try:
+            return int(match.group(1))
+        except (ValueError, TypeError):
+            pass
+    return None
+
 def is_retryable_error(exc: Exception) -> bool:
     err_str = str(exc).lower()
     status_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)

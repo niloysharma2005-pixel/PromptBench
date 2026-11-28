@@ -79,7 +79,10 @@ export default function CaseWorkspace() {
     } catch (err) {
       // Remove the optimistically added user turn on failure to match backend state
       setTranscript((prev) => prev.slice(0, -1));
-      setError('Something went wrong. Please try again.');
+      // Restore removed message into the input box on failure
+      setMessage(userMsg);
+      const detail = err.response?.data?.detail;
+      setError(detail || 'Something went wrong. Please try again.');
     } finally {
       setChatLoading(false);
     }
@@ -95,7 +98,11 @@ export default function CaseWorkspace() {
       await client.post(`/submissions/${submissionId}/submit`, { final_answer_text: finalAnswer });
       navigate(`/results/${submissionId}`);
     } catch (err) {
-      setStatus('evaluation_failed');
+      if (err.response?.status === 429) {
+        setStatus('in_progress');
+      } else {
+        setStatus('evaluation_failed');
+      }
       if (err.response && err.response.data && err.response.data.detail) {
         setError(err.response.data.detail);
       } else {
@@ -273,6 +280,14 @@ export default function CaseWorkspace() {
 
           <div ref={chatEndRef} />
         </div>
+
+        {/* Chat error alert */}
+        {error && (
+          <div className="mx-4 mb-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex justify-between items-center shrink-0">
+            <span>{error}</span>
+            <button type="button" onClick={() => setError('')} className="text-red-500 hover:text-red-700 font-bold ml-2">✕</button>
+          </div>
+        )}
 
         {/* Chat input box */}
         <form onSubmit={handleSendMessage} className="bg-white border-t border-slate-200 p-4 flex gap-2">

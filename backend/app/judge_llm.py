@@ -6,7 +6,7 @@ from typing import Dict, List, Optional, Any
 from pydantic import BaseModel, Field
 
 from backend.app.config import GEMINI_API_KEY, GEMINI_MODEL, LLM_MODE, RUN_LLM_TESTS, JUDGE_RUNS
-from backend.app.llm_client import get_llm_client
+from backend.app.llm_client import get_llm_client, LLMQuotaExceededError, is_quota_error, extract_retry_after
 
 logger = logging.getLogger("judge_llm")
 
@@ -420,6 +420,7 @@ def call_judge_ai(
     runs_output: List[dict] = []
     max_run_attempts = 3
     base_backoff = 1.0
+    last_quota_err = None
 
     # Sequential judge calls with retry-backoff on validation or network failures
     for i in range(num_runs):
@@ -441,6 +442,8 @@ def call_judge_ai(
                 break
             except Exception as e:
                 logger.warning(f"Judge run {i + 1} attempt {attempt + 1}/{max_run_attempts} failed: {e}")
+                if is_quota_error(e):
+                    last_quota_err = e
                 if attempt < max_run_attempts - 1:
                     import time
                     time.sleep(base_backoff * (2 ** attempt))
@@ -451,6 +454,8 @@ def call_judge_ai(
             logger.error(f"Judge run {i + 1}/{num_runs} produced no valid output after {max_run_attempts} attempts.")
 
     if not runs_output:
+        if last_quota_err is not None:
+            raise LLMQuotaExceededError(retry_after=extract_retry_after(last_quota_err)) from last_quota_err
         raise RuntimeError("Judge AI call failed: no valid runs produced")
 
     # Aggregate dimension scores using median across successful runs

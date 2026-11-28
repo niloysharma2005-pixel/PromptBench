@@ -1676,6 +1676,66 @@ class PromptBenchTestCase(unittest.TestCase):
         self.assertEqual(submit_res.status_code, 200)
         self.assertTrue(submit_res.json().get("mock"))
 
+    def test_message_endpoint_maps_quota_error_to_429(self):
+        """Tests that provider 429 / quota error in message endpoint maps to HTTP 429."""
+        if not self.has_real_db:
+            self.skipTest("Skipping DB integration test.")
+        from backend.app.llm_client import LLMQuotaExceededError
+
+        token = self.get_token_for_user("quota_user_1@example.com", "testpassword123", "Quota User 1")
+        headers = {"Authorization": f"Bearer {token}"}
+
+        sub_res = self.client.post("/api/submissions", json={"question_id": self.question_id}, headers=headers)
+        sub_id = sub_res.json()["submission_id"]
+
+        with patch("backend.app.submissions.call_helper_ai") as mock_helper:
+            mock_helper.side_effect = LLMQuotaExceededError(retry_after=60)
+            res = self.client.post(
+                f"/api/submissions/{sub_id}/message",
+                json={"message": "Can you help me analyze this?"},
+                headers=headers
+            )
+            self.assertEqual(res.status_code, 429)
+            self.assertEqual(res.json()["detail"], "The AI service has reached its daily free limit. Please try again later.")
+            self.assertEqual(res.headers.get("retry-after"), "60")
+
+            # Check that the failed turn was rolled back
+            from backend.app.models import TranscriptTurn
+            turns = self.db.query(TranscriptTurn).filter(TranscriptTurn.submission_id == sub_id).all()
+            self.assertEqual(len(turns), 0)
+
+    def test_submit_endpoint_maps_quota_error_to_429_and_keeps_in_progress(self):
+        """Tests that provider 429 in submit endpoint maps to HTTP 429 and keeps submission in_progress."""
+        if not self.has_real_db:
+            self.skipTest("Skipping DB integration test.")
+        from backend.app.llm_client import LLMQuotaExceededError
+        from backend.app.models import Submission, Evaluation
+
+        token = self.get_token_for_user("quota_user_2@example.com", "testpassword123", "Quota User 2")
+        headers = {"Authorization": f"Bearer {token}"}
+
+        sub_res = self.client.post("/api/submissions", json={"question_id": self.question_id}, headers=headers)
+        sub_id = sub_res.json()["submission_id"]
+
+        with patch("backend.app.submissions.call_judge_ai") as mock_judge:
+            mock_judge.side_effect = LLMQuotaExceededError(retry_after=120)
+            res = self.client.post(
+                f"/api/submissions/{sub_id}/submit",
+                json={"final_answer_text": "My final candidate recommendation."},
+                headers=headers
+            )
+            self.assertEqual(res.status_code, 429)
+            self.assertEqual(res.json()["detail"], "The AI service has reached its daily free limit. Please try again later.")
+            self.assertEqual(res.headers.get("retry-after"), "120")
+
+            # Submission status must stay in_progress and retryable
+            db_sub = self.db.query(Submission).filter(Submission.id == sub_id).first()
+            self.assertEqual(db_sub.status, "in_progress")
+
+            # No half-evaluated Evaluation record should exist
+            eval_count = self.db.query(Evaluation).filter(Evaluation.submission_id == sub_id).count()
+            self.assertEqual(eval_count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 import logging
 from typing import Optional, List, Dict, Any
 from backend.app.config import GEMINI_API_KEY, LLM_MODE, RUN_LLM_TESTS
-from backend.app.llm_client import get_llm_client
+from backend.app.llm_client import get_llm_client, LLMQuotaExceededError, is_quota_error, extract_retry_after
 
 logger = logging.getLogger("candidate_llm")
 
@@ -68,5 +68,7 @@ def call_helper_ai(
             max_tokens=1000
         )
     except Exception as e:
-        logger.error(f"Helper AI call failed: {e}")
-        raise RuntimeError(f"Helper AI API call failed: {str(e)}")
+        logger.error(f"Helper AI call failed: {e}", exc_info=True)
+        if is_quota_error(e):
+            raise LLMQuotaExceededError(retry_after=extract_retry_after(e)) from e
+        raise RuntimeError(f"Helper AI API call failed: {str(e)}") from e

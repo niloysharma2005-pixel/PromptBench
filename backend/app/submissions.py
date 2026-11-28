@@ -12,6 +12,7 @@ from backend.app.auth import get_current_user
 from backend.app.candidate_llm import call_helper_ai
 from backend.app.judge_llm import call_judge_ai
 from backend.app.anti_gaming import run_anti_gaming_checks
+from backend.app.llm_client import LLMQuotaExceededError, is_quota_error, extract_retry_after
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
 logger = logging.getLogger("submissions")
@@ -180,9 +181,18 @@ def add_message(
         # If helper LLM fails, rollback the user turn we just added to keep transcript clean
         db.delete(user_turn)
         db.commit()
+        logger.error(f"Helper AI call failed for submission {submission_id}: {e}", exc_info=True)
+        if is_quota_error(e):
+            ra = extract_retry_after(e)
+            headers = {"Retry-After": str(ra)} if ra is not None else None
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="The AI service has reached its daily free limit. Please try again later.",
+                headers=headers
+            )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Helper AI error: {str(e)}"
+            detail="Helper AI error: Failed to generate response"
         )
 
     # Save helper AI's reply
@@ -330,6 +340,18 @@ def submit_answer(
         )
     except Exception as e:
         logger.error(f"Judge evaluation failed for submission {submission_id}: {str(e)}", exc_info=True)
+        if is_quota_error(e):
+            submission.status = "in_progress"
+            db.query(Evaluation).filter(Evaluation.submission_id == submission.id).delete()
+            db.commit()
+            ra = extract_retry_after(e)
+            headers = {"Retry-After": str(ra)} if ra is not None else None
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="The AI service has reached its daily free limit. Please try again later.",
+                headers=headers
+            )
+
         # Transition to evaluation_failed
         submission.status = "evaluation_failed"
         db.commit()
