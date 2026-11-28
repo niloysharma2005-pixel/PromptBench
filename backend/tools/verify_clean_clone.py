@@ -44,8 +44,9 @@ def main():
         print(f"Python interpreter {sys.version.split()[0]} satisfies requirements.lock (>= 3.12, built with 3.14).")
 
         # 1. Clone remote branch
-        print(f"\n[Step 1/7] Cloning branch cleanup/recruiter-ready to {clone_dir}...")
-        clone_cmd = f'git clone --branch cleanup/recruiter-ready https://github.com/niloysharma2005-pixel/PromptBench.git "{clone_dir}"'
+        target_branch = sys.argv[1] if len(sys.argv) > 1 else os.getenv("VERIFY_BRANCH", "fix/post-deploy-hardening")
+        print(f"\n[Step 1/8] Cloning branch {target_branch} to {clone_dir}...")
+        clone_cmd = f'git clone --branch {target_branch} https://github.com/niloysharma2005-pixel/PromptBench.git "{clone_dir}"'
         ok, out, err = run_cmd(clone_cmd)
         if not ok:
             return 1
