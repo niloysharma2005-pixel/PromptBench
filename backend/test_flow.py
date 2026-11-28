@@ -1465,5 +1465,73 @@ class PromptBenchTestCase(unittest.TestCase):
         # Default in testing environment is 1
         self.assertEqual(config.JUDGE_RUNS, 1)
 
+    def test_case_library_schema_and_integrity(self):
+        from backend.app.cases import CASES
+        from backend.tools.validate_cases import validate_all_cases, REQUIRED_KEYS
+
+        # Verify all 8 cases pass full automated validation
+        self.assertEqual(len(CASES), 8)
+        self.assertTrue(validate_all_cases(), "Case library validation failed")
+
+        slugs = set()
+        has_more_info_case = False
+
+        for case in CASES:
+            slug = case["slug"]
+            self.assertNotIn(slug, slugs, f"Duplicate slug: {slug}")
+            slugs.add(slug)
+
+            # Check all required keys
+            for k in REQUIRED_KEYS:
+                self.assertIn(k, case, f"Missing key {k} in {slug}")
+                self.assertTrue(case[k], f"Empty value for {k} in {slug}")
+
+            # Rubric weights sum to 1.0
+            rubric = case["rubric_json"]
+            dims = rubric.get("dimensions", [])
+            w_sum = sum(d["weight"] for d in dims)
+            self.assertAlmostEqual(w_sum, 1.0, places=4)
+
+            # Planted flaws structure
+            for flaw in case["planted_flaws"]:
+                self.assertIn("id", flaw)
+                self.assertIn("description", flaw)
+                self.assertIn("helper_instruction", flaw)
+                self.assertIn("detection_criteria", flaw)
+
+                # Helper instruction isolation
+                hi = flaw["helper_instruction"].lower()
+                self.assertNotIn("planted", hi)
+                self.assertNotIn("ground truth", hi)
+                self.assertNotIn("flaw", hi)
+
+            # Check word count
+            word_count = len(case["context_data"].split())
+            self.assertLessEqual(word_count, 450)
+
+            # Check "more info needed" case
+            if "more information needed" in case["ground_truth_notes"].lower():
+                has_more_info_case = True
+
+        self.assertTrue(has_more_info_case, "Missing 'more information needed' case study")
+
+    def test_seeding_idempotence_and_expansion_to_eight(self):
+        if not self.has_real_db:
+            self.skipTest("Skipping DB integration test.")
+        from backend.seed import seed_database
+        from backend.app.cases import CASES
+
+        # Seed initial
+        seed_database(self.db)
+        seeded_slugs = {c["slug"] for c in CASES}
+        q_seeded_count = self.db.query(Question).filter(Question.slug.in_(seeded_slugs)).count()
+        self.assertEqual(q_seeded_count, 8)
+
+        # Seed second time (idempotent)
+        seed_database(self.db)
+        q_seeded_count_after = self.db.query(Question).filter(Question.slug.in_(seeded_slugs)).count()
+        self.assertEqual(q_seeded_count_after, 8)
+
+
 if __name__ == "__main__":
     unittest.main()
