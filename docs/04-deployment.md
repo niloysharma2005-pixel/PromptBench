@@ -101,7 +101,7 @@ This guide documents the end-to-end production deployment procedure for PromptBe
    - `VITE_API_URL`: `https://promptbench-api.onrender.com/api`
    - `VITE_API_BASE_URL`: `https://promptbench-api.onrender.com/api`
 5. Click **Deploy**.
-6. Vercel automatically honors [frontend/vercel.json](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/frontend/vercel.json) to handle client-side Single Page Application (SPA) routing without 404 errors.
+6. Vercel automatically honors [frontend/vercel.json](../frontend/vercel.json) to handle client-side Single Page Application (SPA) routing without 404 errors.
 
 ---
 

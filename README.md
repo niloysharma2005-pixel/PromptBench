@@ -29,9 +29,9 @@ Most LLM grading systems suffer from non-deterministic score jitter ($\pm 10-15$
 - 🎯 **Median-of-N Sequential Sampling**: Production evaluations run $N=3$ sequential evaluations at `temperature = 0.0`. Median dimension aggregation reduces score noise to a standard deviation of $\pm 0.67$ points.
 - 🪤 **Planted Flaw Majority Voting**: Each case includes intentional, subtle flaws introduced by the assistant. Uncaught flaws trigger deterministic caps on `hallucination_catching` ($\le 4$), while caught flaws trigger floors ($\ge 6$).
 - 🧩 **Comprehensive 8-Case Library**: Diverse case studies spanning Product Retention, International Expansion, Incident Management, E-Commerce Funnels, AI Rollout Strategy, Logistics Fulfillment, API Monetization, and a dedicated **"More Information Needed"** DevOps case study.
-- 🔢 **Automated Arithmetic Case Validation**: Includes [backend/tools/validate_cases.py](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/backend/tools/validate_cases.py) to mathematically guarantee that all percentages, totals, and deltas in case contexts agree with ground truth notes.
-- 📊 **Empirical Calibration Suite**: Pre-calibrated against scripted WEAK, MEDIUM, and STRONG candidate tiers demonstrating **100% monotonic ordering integrity ($W < M < S$)** and a **+96.0 point mean separation** ([docs/03-judge-calibration.md](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/docs/03-judge-calibration.md)).
-- 🚀 **Cloud-Native Deployment**: Production-ready configurations for Neon Serverless PostgreSQL, Render FastAPI web services, and Vercel React SPA with zero-downtime rollback runbooks ([docs/04-deployment.md](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/docs/04-deployment.md)).
+- 🔢 **Automated Arithmetic Case Validation**: Includes [backend/tools/validate_cases.py](backend/tools/validate_cases.py) to mathematically guarantee that all percentages, totals, and deltas in case contexts agree with ground truth notes.
+- 📊 **Empirical Calibration Suite**: Pre-calibrated against scripted WEAK, MEDIUM, and STRONG candidate tiers demonstrating **100% monotonic ordering integrity ($W < M < S$)** and a **+96.0 point mean separation** ([docs/03-judge-calibration.md](docs/03-judge-calibration.md)).
+- 🚀 **Cloud-Native Deployment**: Production-ready configurations for Neon Serverless PostgreSQL, Render FastAPI web services, and Vercel React SPA with zero-downtime rollback runbooks ([docs/04-deployment.md](docs/04-deployment.md)).
 
 ---
 
@@ -150,11 +150,11 @@ cd frontend && npm run build
 
 ## Detailed Documentation Suite
 
-- [01-architecture.md](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/docs/01-architecture.md): Dual-LLM security boundary, anti-gaming heuristics, and entity relationships.
-- [02-grading-pipeline.md](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/docs/02-grading-pipeline.md): Median-of-N aggregation, deterministic cap/floor consistency overrides, and score spread ($\sigma$).
-- [03-judge-calibration.md](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/docs/03-judge-calibration.md): Empirical calibration metrics across WEAK, MEDIUM, and STRONG tiers.
-- [04-deployment.md](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/docs/04-deployment.md): Step-by-step production runbooks for Neon + Render + Vercel.
-- [05-testing-and-ci.md](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/docs/05-testing-and-ci.md): Test database isolation, schema drift verification, and CI pipelines.
+- [01-architecture.md](docs/01-architecture.md): Dual-LLM security boundary, anti-gaming heuristics, and entity relationships.
+- [02-grading-pipeline.md](docs/02-grading-pipeline.md): Median-of-N aggregation, deterministic cap/floor consistency overrides, and score spread ($\sigma$).
+- [03-judge-calibration.md](docs/03-judge-calibration.md): Empirical calibration metrics across WEAK, MEDIUM, and STRONG tiers.
+- [04-deployment.md](docs/04-deployment.md): Step-by-step production runbooks for Neon + Render + Vercel.
+- [05-testing-and-ci.md](docs/05-testing-and-ci.md): Test database isolation, schema drift verification, and CI pipelines.
 
 ---
 
@@ -188,4 +188,4 @@ This project reflects the collaborative development of:
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](file:///c:/Users/Hp/OneDrive/Desktop/PromptBench/LICENSE) file for details.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

@@ -106,14 +106,21 @@ def main():
         assert q_cnt == 8, f"Expected 8 questions, got {q_cnt}"
 
         # 7. Run full test suite
-        print("\n[Step 6/7] Running full test suite (pytest backend/test_flow.py)...")
+        print("\n[Step 6/8] Running full test suite (pytest backend/test_flow.py)...")
         pytest_cmd = f'"{python_exe}" -m pytest backend/test_flow.py -q'
         ok, out, err = run_cmd(pytest_cmd, cwd=clone_dir, env=test_env)
         if not ok:
             return 1
 
-        # 8. Run frontend build
-        print("\n[Step 7/7] Running frontend build (npm run build)...")
+        # 8. Run markdown link validation
+        print("\n[Step 7/8] Running markdown link validation (no file:// or broken relative links)...")
+        link_val_cmd = f'"{python_exe}" backend/tools/validate_markdown_links.py'
+        ok, out, err = run_cmd(link_val_cmd, cwd=clone_dir, env=test_env)
+        if not ok:
+            return 1
+
+        # 9. Run frontend build
+        print("\n[Step 8/8] Running frontend build (npm run build)...")
         src_nm = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "node_modules"))
         dst_nm = os.path.join(clone_dir, "frontend", "node_modules")
         if os.path.exists(src_nm) and not os.path.exists(dst_nm):
@@ -123,7 +130,7 @@ def main():
         if not ok:
             return 1
 
-        print("\n=== CLEAN-CLONE VERIFICATION: ALL 7 STEPS PASSED 100%! ===")
+        print("\n=== CLEAN-CLONE VERIFICATION: ALL 8 STEPS PASSED 100%! ===")
         return 0
 
     finally:
