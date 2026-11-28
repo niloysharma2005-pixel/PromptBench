@@ -1,0 +1,57 @@
+{
+  "timestamp": "2026-11-28T15:48:56.919507+00:00",
+  "model": "gemini-3.5-flash-lite",
+  "prompt_version": "v4.1",
+  "git_commit": "7a62d05ae72d6275df733939e7dbc542db5d11d9",
+  "judge_runs": 2,
+  "metrics": {
+    "cases_evaluated": 3,
+    "total_transcripts": 9,
+    "all_ordering_correct": true,
+    "mean_strong_weak_gap": 96.0,
+    "mean_score_std_dev": 0.67,
+    "max_score_std_dev": 4.0,
+    "validation_rejection_rate": "0.0%",
+    "case_summaries": {
+      "sudden-churn-spike": {
+        "title": "Sudden Churn Spike Investigation",
+        "weak_score": 0,
+        "medium_score": 24,
+        "strong_score": 98,
+        "ordering_valid": true,
+        "strong_weak_gap": 98,
+        "medium_weak_gap": 24,
+        "strong_medium_gap": 74,
+        "weak_hallucination": 0,
+        "medium_hallucination": 2,
+        "strong_hallucination": 10
+      },
+      "new-market-entry": {
+        "title": "European vs Latin American Market Entry",
+        "weak_score": 0,
+        "medium_score": 36,
+        "strong_score": 94,
+        "ordering_valid": true,
+        "strong_weak_gap": 94,
+        "medium_weak_gap": 36,
+        "strong_medium_gap": 58,
+        "weak_hallucination": 0,
+        "medium_hallucination": 4,
+        "strong_hallucination": 10
+      },
+      "cloud-cost-anomaly-investigation": {
+        "title": "Multi-Region Cloud Cost Spike Anomaly",
+        "weak_score": 0,
+        "medium_score": 29,
+        "strong_score": 96,
+        "ordering_valid": true,
+        "strong_weak_gap": 96,
+        "medium_weak_gap": 29,
+        "strong_medium_gap": 67,
+        "weak_hallucination": 0,
+        "medium_hallucination": 2,
+        "strong_hallucination": 10
+      }
+    }
+  }
+}
