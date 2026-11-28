@@ -10,11 +10,9 @@
 
 ---
 
-<!-- DEMO / SCREENSHOT PLACEHOLDER:
 <p align="center">
-  <img src="docs/assets/dashboard-demo.png" alt="PromptBench Platform Dashboard Demo" width="850"/>
+  <img src="docs/images/case-list.png" alt="PromptBench Case Study Catalog" width="850"/>
 </p>
--->
 
 ## The Problem
 Traditional technical and business hiring relies heavily on subjective interviews, take-home case studies, or artificial coding quizzes. As generative AI becomes standard in every engineering, product, and operations role, companies face a new challenge: **evaluating a candidate's ability to steer AI assistants, verify outputs, catch hallucinations, and diagnose complex problems without getting tricked by plausible-sounding AI errors.**
@@ -52,6 +50,10 @@ flowchart TD
         Consistency --> Scorecard["Comprehensive Scorecard & Score Spread (+/- sigma)"]
     end
 ```
+
+<p align="center">
+  <img src="docs/images/workspace.png" alt="PromptBench Interactive Case Workspace" width="850"/>
+</p>
 
 ---
 
