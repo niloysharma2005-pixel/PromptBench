@@ -5,7 +5,7 @@ import statistics
 from typing import Dict, List, Optional, Any
 from pydantic import BaseModel, Field
 
-from backend.app.config import GEMINI_API_KEY, GEMINI_MODEL, RUN_LLM_TESTS, JUDGE_RUNS
+from backend.app.config import GEMINI_API_KEY, GEMINI_MODEL, LLM_MODE, RUN_LLM_TESTS, JUDGE_RUNS
 from backend.app.llm_client import get_llm_client
 
 logger = logging.getLogger("judge_llm")
@@ -352,8 +352,9 @@ def call_judge_ai(
     """
     num_runs = judge_runs if judge_runs is not None else JUDGE_RUNS
 
-    # Mock evaluation in test mode or when no Gemini API key is configured
-    if not RUN_LLM_TESTS or not GEMINI_API_KEY:
+    # Mock evaluation in test/mock mode or when no Gemini API key is configured
+    is_mock = (LLM_MODE == "mock" and not RUN_LLM_TESTS) or not GEMINI_API_KEY
+    if is_mock:
         weights = extract_rubric_weights(rubric_json)
         mock_scores = {dim: 8 for dim in weights}
         
@@ -390,7 +391,8 @@ def call_judge_ai(
                 "flaw_evaluations": flaw_evals,
                 "summary_reasoning": "Mock run evaluation."
             }],
-            "model": GEMINI_MODEL,
+            "model": "mock",
+            "mock": True,
             "prompt_version": PROMPT_VERSION,
             "judge_runs": 1,
             "score_variance": 0.0,
@@ -566,6 +568,7 @@ def call_judge_ai(
         "reasoning": summary_reasoning,
         "raw_runs": runs_output,
         "model": GEMINI_MODEL,
+        "mock": False,
         "prompt_version": PROMPT_VERSION,
         "judge_runs": len(runs_output),
         "score_variance": score_variance,

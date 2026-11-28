@@ -82,6 +82,8 @@ def get_submission_evaluation(
         import math
         score_std_dev = float(round(math.sqrt(evaluation.score_variance), 2))
 
+    is_mock = bool(raw_data.get("mock", False)) if isinstance(raw_data, dict) else False
+
     return EvaluationResponse(
         id=evaluation.id,
         submission_id=submission.id,
@@ -92,6 +94,7 @@ def get_submission_evaluation(
         judge_reasoning=evaluation.judge_reasoning,
         anti_gaming_flags=evaluation.anti_gaming_flags,
         model=evaluation.model,
+        mock=is_mock,
         prompt_version=evaluation.prompt_version,
         judge_runs=evaluation.judge_runs,
         score_variance=evaluation.score_variance,

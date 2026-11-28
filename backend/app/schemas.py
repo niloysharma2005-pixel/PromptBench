@@ -61,6 +61,7 @@ class MessageCreate(BaseModel):
 
 class MessageResponse(BaseModel):
     reply: str
+    mock: bool = False
 
 class SubmitFinal(BaseModel):
     final_answer_text: str = Field(..., min_length=1, max_length=8000)
@@ -97,6 +98,7 @@ class EvaluationResponse(BaseModel):
     anti_gaming_flags: Optional[List[str]]
     created_at: datetime
     model: Optional[str] = None
+    mock: Optional[bool] = False
     prompt_version: Optional[str] = None
     judge_runs: Optional[int] = None
     score_variance: Optional[float] = Field(None, description="Score variance across judge runs")

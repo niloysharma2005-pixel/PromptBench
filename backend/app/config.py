@@ -11,7 +11,26 @@ TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("ANTHROPIC_API_KEY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL") or os.getenv("ANTHROPIC_MODEL") or "gemini-3.5-flash"
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
-RUN_LLM_TESTS = os.getenv("RUN_LLM_TESTS", "false").lower() == "true"
+
+# LLM execution mode: 'live' (calls Gemini API) or 'mock' (offline simulation for testing/demo)
+_env_llm_mode = os.getenv("LLM_MODE")
+if _env_llm_mode:
+    LLM_MODE = _env_llm_mode.lower().strip()
+elif os.getenv("ENV") == "testing":
+    LLM_MODE = "mock"
+elif os.getenv("RUN_LLM_TESTS", "").lower() == "true":
+    LLM_MODE = "live"
+elif os.getenv("RUN_LLM_TESTS", "").lower() == "false":
+    LLM_MODE = "mock"
+else:
+    LLM_MODE = "live"
+
+if LLM_MODE not in ("live", "mock"):
+    raise ValueError(f"Configuration Error: Invalid LLM_MODE '{LLM_MODE}'. Must be 'live' or 'mock'.")
+
+# Deprecated alias preserved for calibration scripts
+RUN_LLM_TESTS = (LLM_MODE == "live")
+
 RATE_LIMIT_MESSAGE = os.getenv("RATE_LIMIT_MESSAGE", "30/minute")
 RATE_LIMIT_SUBMIT = os.getenv("RATE_LIMIT_SUBMIT", "10/minute")
 JUDGE_RUNS = int(os.getenv("JUDGE_RUNS", "1" if os.getenv("ENV") == "testing" else "3"))
@@ -29,7 +48,15 @@ def check_test_db_isolation(dev_url: str = None, test_url: str = None):
             "Tests must run against an isolated test database to protect development data."
         )
 
-def validate_config():
+def validate_config(env: str = None, llm_mode: str = None):
+    active_env = env if env is not None else os.getenv("ENV")
+    active_llm_mode = llm_mode if llm_mode is not None else LLM_MODE
+
+    if active_env == "production" and active_llm_mode == "mock":
+        raise ValueError(
+            "FATAL: Refusing to start in production with LLM_MODE='mock'. Production must use LLM_MODE='live'."
+        )
+
     missing = []
     if not DATABASE_URL:
         missing.append("DATABASE_URL")
@@ -38,9 +65,8 @@ def validate_config():
     if not JWT_SECRET_KEY:
         missing.append("JWT_SECRET_KEY")
     
-    # GEMINI_API_KEY is required unless we are running tests and RUN_LLM_TESTS is False.
-    # However, to be safe and match requirements, we check it generally.
-    if not GEMINI_API_KEY and (RUN_LLM_TESTS or os.getenv("ENV") != "testing"):
+    # GEMINI_API_KEY is required in live mode or non-testing environment
+    if active_llm_mode == "live" and not GEMINI_API_KEY:
         missing.append("GEMINI_API_KEY")
 
     if missing:

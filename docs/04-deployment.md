@@ -71,7 +71,7 @@ This guide documents the end-to-end production deployment procedure for PromptBe
 | `GEMINI_API_KEY` | Your Google AI Studio API key | `sync: false` (Secret) |
 | `GEMINI_MODEL` | `gemini-3.5-flash` | Plain text |
 | `ENV` | `production` | Plain text |
-| `RUN_LLM_TESTS` | `false` | Plain text |
+| `LLM_MODE` | `live` (refuses to start if set to `mock` under `production`; `RUN_LLM_TESTS` deprecated alias) | Plain text |
 | `JUDGE_RUNS` | `1` (free-tier default; see note below on raising to 3) | Plain text |
 | `RATE_LIMIT_MESSAGE` | `30/minute` | Plain text |
 | `RATE_LIMIT_SUBMIT` | `10/minute` | Plain text |

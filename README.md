@@ -123,7 +123,7 @@ docker-compose up --build
 | `GEMINI_MODEL` | Backend | Gemini model identifier | `gemini-3.5-flash` |
 | `JWT_SECRET_KEY` | Backend | Secret key for signing JWT auth tokens | `openssl rand -hex 32` |
 | `ENV` | Backend | Runtime environment (`development`, `testing`, `production`) | `development` |
-| `RUN_LLM_TESTS` | Backend | Enable live Gemini calls during testing | `false` |
+| `LLM_MODE` | Backend | LLM execution mode: `live` (calls Gemini API) or `mock` (offline simulation; `RUN_LLM_TESTS` deprecated alias) | `live` |
 | `JUDGE_RUNS` | Backend | Sequential judge evaluations per submission | `3` (`1` during tests) |
 | `CORS_ORIGINS` | Backend | Comma-separated allowed CORS origins | `http://localhost:5173,http://127.0.0.1:5173` |
 | `VITE_API_URL` | Frontend | Backend API base URL for client requests | `http://localhost:8000/api` |

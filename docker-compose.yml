@@ -37,7 +37,7 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-docker-compose-secret-key-32chars}
       ENV: development
-      RUN_LLM_TESTS: "false"
+      LLM_MODE: ${LLM_MODE:-live}
       JUDGE_RUNS: "1"
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
       ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173

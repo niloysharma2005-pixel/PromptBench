@@ -1634,6 +1634,48 @@ class PromptBenchTestCase(unittest.TestCase):
             f"Python {sys.version.split()[0]} is incompatible with backend/requirements.lock (Deprecated==3.0.1 requires >= 3.12)"
         )
 
+    def test_llm_mode_defaults_to_mock_in_testing(self):
+        """Tests that LLM_MODE defaults to mock when ENV=testing."""
+        from backend.app.config import LLM_MODE, RUN_LLM_TESTS
+        self.assertEqual(LLM_MODE, "mock")
+        self.assertFalse(RUN_LLM_TESTS)
+
+    def test_production_env_refuses_mock_mode(self):
+        """Tests that validate_config refuses to start in production if LLM_MODE is mock."""
+        from backend.app.config import validate_config
+        with self.assertRaises(ValueError) as ctx:
+            validate_config(env="production", llm_mode="mock")
+        self.assertIn("Refusing to start in production with LLM_MODE='mock'", str(ctx.exception))
+
+    def test_mock_responses_mark_mock_true(self):
+        """Tests that mock helper AI and judge evaluations return mock: True."""
+        if not self.has_real_db:
+            self.skipTest("Skipping DB integration test.")
+        token = self.get_token_for_user("mock_user@example.com", "testpassword123", "Mock User")
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # Create submission
+        sub_res = self.client.post("/api/submissions", json={"question_id": self.question_id}, headers=headers)
+        sub_id = sub_res.json()["submission_id"]
+
+        # Send message
+        msg_res = self.client.post(
+            f"/api/submissions/{sub_id}/message",
+            json={"message": "Can you summarize the prompt constraints?"},
+            headers=headers
+        )
+        self.assertEqual(msg_res.status_code, 200)
+        self.assertTrue(msg_res.json().get("mock"))
+
+        # Submit answer
+        submit_res = self.client.post(
+            f"/api/submissions/{sub_id}/submit",
+            json={"final_answer_text": "Final recommendation: Optimize user onboarding flow to decrease bounce rate."},
+            headers=headers
+        )
+        self.assertEqual(submit_res.status_code, 200)
+        self.assertTrue(submit_res.json().get("mock"))
+
 
 if __name__ == "__main__":
     unittest.main()

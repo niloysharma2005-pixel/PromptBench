@@ -76,6 +76,14 @@ export default function ScoreDashboard() {
         <p className="text-slate-500 mt-1">Case study: <strong className="text-slate-700">{evaluation?.question_title}</strong></p>
       </div>
 
+      {/* Demo mode banner */}
+      {evaluation?.mock && (
+        <div className="mb-6 bg-blue-50 rounded-xl p-4 border border-blue-200 text-blue-800 flex items-center gap-2 shadow-sm text-sm">
+          <span className="font-bold">ℹ️ Demo Mode:</span>
+          <span>This evaluation was generated using offline mock scoring (LLM_MODE=mock).</span>
+        </div>
+      )}
+
       {/* Warning banner for anti-gaming flags */}
       {flags.length > 0 && (
         <div className="mb-6 bg-amber-50 rounded-xl p-4 border border-amber-200 text-amber-800 flex flex-col gap-1.5 shadow-sm text-sm">

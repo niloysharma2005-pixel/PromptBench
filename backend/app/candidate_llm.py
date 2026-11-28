@@ -1,6 +1,6 @@
 import logging
 from typing import Optional, List, Dict, Any
-from backend.app.config import GEMINI_API_KEY, RUN_LLM_TESTS
+from backend.app.config import GEMINI_API_KEY, LLM_MODE, RUN_LLM_TESTS
 from backend.app.llm_client import get_llm_client
 
 logger = logging.getLogger("candidate_llm")
@@ -44,7 +44,8 @@ def call_helper_ai(
             )
 
     # If in test/mock mode or no API key, return a generic mock response utilizing prompt_text
-    if not RUN_LLM_TESTS or not GEMINI_API_KEY:
+    is_mock = (LLM_MODE == "mock" and not RUN_LLM_TESTS) or not GEMINI_API_KEY
+    if is_mock:
         last_query = history[-1]["content"] if history else "your initial analysis"
         prompt_snippet = prompt_text[:80].strip() if prompt_text else "the case objectives"
         return (

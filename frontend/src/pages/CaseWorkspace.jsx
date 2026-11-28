@@ -14,6 +14,7 @@ export default function CaseWorkspace() {
   const [message, setMessage] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
   const [submitLoading, setSubmitLoading] = useState(false);
+  const [isMockMode, setIsMockMode] = useState(false);
 
   const [pageLoading, setPageLoading] = useState(true);
   const [error, setError] = useState('');
@@ -36,6 +37,9 @@ export default function CaseWorkspace() {
         setTranscript(data.transcript || []);
         setFinalAnswer(data.final_answer_text || '');
         setStatus(data.status);
+        if (data.mock) {
+          setIsMockMode(true);
+        }
       } catch (err) {
         if (err.response && err.response.status === 403) {
           setError("Forbidden: You do not have permission to access this case session.");
@@ -68,6 +72,9 @@ export default function CaseWorkspace() {
 
     try {
       const response = await client.post(`/submissions/${submissionId}/message`, { message: userMsg });
+      if (response.data && response.data.mock) {
+        setIsMockMode(true);
+      }
       setTranscript((prev) => [...prev, { role: 'assistant', content: response.data.reply }]);
     } catch (err) {
       // Remove the optimistically added user turn on failure to match backend state
@@ -131,8 +138,14 @@ export default function CaseWorkspace() {
   }
 
   return (
-    <div className="h-[calc(100vh-64px)] flex flex-col md:flex-row overflow-hidden font-sans">
-      {/* LEFT PANE: Prompt, Context, final answer input */}
+    <div className="h-[calc(100vh-64px)] flex flex-col overflow-hidden font-sans">
+      {isMockMode && (
+        <div className="bg-amber-600 text-white text-xs font-semibold py-1.5 px-4 text-center tracking-wide shadow-sm flex items-center justify-center gap-2 shrink-0">
+          <span>⚠️ Demo mode: AI assistant and evaluation running in offline simulation mode (LLM_MODE=mock).</span>
+        </div>
+      )}
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+        {/* LEFT PANE: Prompt, Context, final answer input */}
       <div className="w-full md:w-1/2 flex flex-col border-r border-slate-200 bg-white overflow-y-auto p-6 space-y-6">
         <div>
           <div className="flex items-center gap-2 mb-2">
@@ -281,6 +294,7 @@ export default function CaseWorkspace() {
             Send
           </button>
         </form>
+      </div>
       </div>
     </div>
   );

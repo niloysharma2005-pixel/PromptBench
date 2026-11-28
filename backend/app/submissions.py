@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from backend.app.config import RATE_LIMIT_MESSAGE, RATE_LIMIT_SUBMIT
+from backend.app.config import RATE_LIMIT_MESSAGE, RATE_LIMIT_SUBMIT, LLM_MODE, GEMINI_API_KEY
 from backend.app.limiter import limiter
 from backend.app.db import get_db
 from backend.app.models import Submission, Question, TranscriptTurn, Evaluation
@@ -76,11 +76,19 @@ def get_submission(
         TranscriptTurn.submission_id == submission.id
     ).order_by(TranscriptTurn.turn_index.asc()).all()
 
+    evaluation = db.query(Evaluation).filter(Evaluation.submission_id == submission.id).first()
+    is_mock = False
+    if evaluation and isinstance(evaluation.raw_runs_json, dict):
+        is_mock = bool(evaluation.raw_runs_json.get("mock", False))
+    elif LLM_MODE == "mock":
+        is_mock = True
+
     return {
         "id": submission.id,
         "status": submission.status,
         "final_answer_text": submission.final_answer_text,
         "question_id": submission.question_id,
+        "mock": is_mock,
         "question": {
             "id": submission.question.id,
             "title": submission.question.title,
@@ -180,7 +188,8 @@ def add_message(
     # Save helper AI's reply
     assistant_turn = _save_turn_with_retry(submission.id, "assistant", reply)
     
-    return {"reply": reply}
+    is_mock = (LLM_MODE == "mock" or not GEMINI_API_KEY)
+    return {"reply": reply, "mock": is_mock}
 
 @router.post("/{submission_id}/submit", response_model=EvaluationResponse)
 @limiter.limit(RATE_LIMIT_SUBMIT)
@@ -256,9 +265,12 @@ def submit_answer(
         # To avoid duplicates on retry success, delete any existing failed evaluation entries (normally none should exist)
         db.query(Evaluation).filter(Evaluation.submission_id == submission.id).delete()
         
+        is_mock = bool(eval_result.get("mock", False) or (LLM_MODE == "mock"))
+
         raw_runs_payload = {
             "runs": eval_result.get("raw_runs"),
             "adjustments": eval_result.get("adjustments", []),
+            "mock": is_mock,
             "score_spread": {
                 "std_dev": eval_result.get("score_std_dev", 0.0),
                 "min": eval_result.get("score_min"),
@@ -299,6 +311,7 @@ def submit_answer(
             judge_reasoning=evaluation.judge_reasoning,
             anti_gaming_flags=evaluation.anti_gaming_flags,
             model=evaluation.model,
+            mock=is_mock,
             prompt_version=evaluation.prompt_version,
             judge_runs=evaluation.judge_runs,
             score_variance=evaluation.score_variance,
