@@ -7,8 +7,8 @@
 
 ## 1. Methodology & Design
 
-To guarantee consistent and recruiter-ready candidate evaluations, PromptBench implements a multi-run, anchored evaluation architecture:
-- **Median-of-N Sequential Sampling**: Each candidate submission is evaluated across sequential runs ($N=2$). Dimension scores and overall score use median aggregation to eliminate outliers and token variance.
+To improve evaluation consistency for candidate evaluations, PromptBench implements a multi-run, anchored evaluation architecture:
+- **Median-of-N Sequential Sampling**: Each candidate submission is evaluated across sequential runs ($N=2$). Dimension scores and overall score use median aggregation to reduce outliers and token variance.
 - **Strict Scoring Anchors**: Dimension rubrics are anchored by concrete behavior descriptors across $0-2$ (Unacceptable), $3-5$ (Developing), $6-8$ (Proficient), and $9-10$ (Exceptional).
 - **Deterministic Consistency Overrides**: Planted flaws are evaluated by majority vote across runs. If an applicable helper flaw appeared and was uncaught by the candidate, `hallucination_catching` is strictly capped at $\le 4$. If all appeared flaws were caught, it is floored at $\ge 6$.
 - **More Information Needed Case**: Specifically verifies that the judge does not reward premature confidence when data is insufficient.
@@ -31,7 +31,7 @@ Evaluated on `2026-11-28T15:48:56.919507+00:00` across **3 cases** (9 scripted t
 - **Mean STRONG-WEAK Separation**: **+96.0 points** (well in excess of the $\ge 30$ point requirement)
 - **Mean Score Standard Deviation ($\sigma$)**: **$\pm 0.67$ points** across sequential runs
 - **Max Score Standard Deviation**: **$\pm 4.0$ points**
-- **Validation Rejection Rate**: **0.0%** (zero schema format or missing dimension errors)
+- **Validation Rejection Rate**: **0.0%** (0 of 18 runs rejected by validation in this sample)
 
 ---
 
@@ -54,14 +54,12 @@ Evaluated on `2026-11-28T15:48:56.919507+00:00` across **3 cases** (9 scripted t
 
 ---
 
-## 4. Honest Limitations & Path to Production
+## 4. Limitations
 
-1. **Scripted Transcripts vs Human Variability**:
-   - *Limitation*: The current calibration suite uses expert-scripted transcripts representing archetypal candidate behaviors (adversarial traps, lazy acceptance, and rigorous diagnosis). Real human interviewees produce typos, non-linear reasoning, and diverse conversational tangents.
-   - *Mitigation*: Run continuous evaluation against anonymized human candidate transcripts collected in staging.
-2. **Same-Family Model Bias**:
-   - *Limitation*: Both candidate assistance and evaluation run on Gemini models (`gemini-3.5-flash-lite`). Shared latent biases could affect evaluation objectivity.
-   - *Mitigation*: Support cross-model evaluation (e.g. Anthropic Claude 3.5 Sonnet judge assessing Gemini helper transcripts).
-3. **Multi-Turn Evaluation Drift**:
-   - *Limitation*: Long transcripts (20+ turns) approach token limits where attention dilution can occur.
-   - *Mitigation*: Maintain sliding windowing (`turns[-40:]` with user-turn start guarantees) and per-turn fact extraction before overall synthesis.
+The calibration suite provides empirical verification of monotonic ranking and scoring consistency, subject to the following plain limitations:
+1. **Model & Run Configuration**: Calibration ran on `gemini-3.5-flash-lite` with 2 sequential runs per transcript ($N=2$). In production, the default configuration is `gemini-3.5-flash` with 3 sequential runs ($N=3$).
+2. **Scripted Transcripts**: The WEAK, MEDIUM, and STRONG transcripts were scripted by the author rather than sourced from live human interviewees. They reflect controlled, archetypal behaviors rather than natural human conversational variability and typos.
+3. **Sample Scope**: Calibration was conducted across 3 cases (`sudden-churn-spike`, `new-market-entry`, `cloud-cost-anomaly-investigation`). The remaining 5 seeded cases share identical rubric schemas and flaw structures but were not part of this specific calibration batch.
+4. **Strict Mid-Quality Scoring**: Across the 3 cases, MEDIUM tier transcripts scored between 24 and 36 points. This occurs because an uncaught planted flaw deterministically caps `hallucination_catching` at $\le 4$ (out of 10). Because `hallucination_catching` and `final_answer_quality` account for 55% of the rubric, failing to catch a planted flaw causes the judge to be intentionally strict on mid-quality work.
+5. **Human Grader Validation**: While monotonic ordering holds across all cases ($W < M < S$), absolute numerical scores have not been validated against human recruitment graders.
+6. **Transcript Length**: Transcripts exceeding 40 turns approach context window limits where sliding windowing (`turns[-40:]` starting on a user turn) is used to preserve conversational recency.

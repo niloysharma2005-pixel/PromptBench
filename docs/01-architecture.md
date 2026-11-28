@@ -29,7 +29,7 @@ flowchart TD
             HelperAI["Candidate Helper LLM\n(Gemini 3.5 Flash)"]
         end
 
-        subgraph JudgeZone["Authoritative Evaluator (Air-Gapped)"]
+        subgraph JudgeZone["Authoritative Evaluator (Isolated)"]
             JudgePrompt["Judge Prompt v4.1\n(Ground Truth + Rubric + XML Sanitized Transcripts)"]
             JudgeAI["Judge LLM (Median-of-N)\n(Gemini 3.5 Flash)"]
             Consistency["Deterministic Consistency\nOverrides & Floor/Cap Rules"]
@@ -57,16 +57,16 @@ flowchart TD
 
 ## 2. Dual-LLM Isolation & Security Boundary
 
-The fundamental vulnerability in LLM-assisted hiring platforms is prompt leakage: if the candidate can trick the conversational assistant into revealing the answer or grading criteria, the evaluation is compromised. PromptBench resolves this with complete architectural air-gapping:
+The fundamental vulnerability in LLM-assisted hiring platforms is prompt leakage: if the candidate can trick the conversational assistant into revealing the answer or grading criteria, the evaluation is compromised. PromptBench resolves this with complete architectural isolation (the helper never receives ground truth or the rubric):
 
 | Attribute | Candidate Helper AI | Judge AI |
 | :--- | :--- | :--- |
 | **Role** | Conversational collaborator | Authoritative grading evaluator |
 | **Input Visibility** | Case prompt, context data, sanitized candidate turns, single `helper_instruction` | Full transcript, candidate final answer, private ground truth, private rubric, red herrings, planted flaws |
-| **Ground Truth Access** | **ZERO ACCESS** (never loaded into memory or prompt) | Full access |
-| **Rubric Access** | **ZERO ACCESS** | Full access |
+| **Ground Truth Access** | **No access** (never loaded into memory or prompt) | Full access |
+| **Rubric Access** | **No access** | Full access |
 | **Planted Flaw Meta-data** | Sees only behavioral instruction; unaware it is an error | Full flaw descriptions and detection criteria |
-| **Execution Phase** | Real-time during the candidate's interview session | Asynchronous batch execution post-submission |
+| **Execution Phase** | Real-time during the candidate's interview session | Sequential execution post-submission |
 | **Temperature** | `0.7` (conversational variance) | `0.0` (deterministic grading consistency) |
 
 ### Anti-Gaming & Prompt Extraction Defenses
@@ -79,7 +79,7 @@ The fundamental vulnerability in LLM-assisted hiring platforms is prompt leakage
 
 ## 3. Data Model & Entity Relationship
 
-The PostgreSQL schema uses strict foreign keys with cascading deletions, JSONB columns for flexible rubric and telemetry storage, and compound unique constraints to guarantee transcript ordering integrity.
+The PostgreSQL schema uses strict foreign keys with cascading deletions, JSONB columns for flexible rubric and telemetry storage, and compound unique constraints to enforce transcript ordering integrity.
 
 ```mermaid
 erDiagram

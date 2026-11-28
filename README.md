@@ -19,19 +19,19 @@
 ## The Problem
 Traditional technical and business hiring relies heavily on subjective interviews, take-home case studies, or artificial coding quizzes. As generative AI becomes standard in every engineering, product, and operations role, companies face a new challenge: **evaluating a candidate's ability to steer AI assistants, verify outputs, catch hallucinations, and diagnose complex problems without getting tricked by plausible-sounding AI errors.**
 
-Most LLM grading systems suffer from non-deterministic score jitter ($\pm 10-15$ points), prompt injection vulnerabilities, and susceptibility to candidate gaming. **PromptBench solves this with an air-gapped Dual-LLM architecture, median-of-N sequential sampling, deterministic cap/floor consistency overrides, and automated arithmetic case verification.**
+LLM grading systems can suffer from score variance, prompt injection vulnerabilities, and susceptibility to candidate gaming. **PromptBench addresses this with an isolated Dual-LLM architecture (the helper never receives ground truth or the rubric), median-of-N sequential sampling, deterministic cap/floor consistency overrides, and automated arithmetic case verification.**
 
 ---
 
 ## Core Features
 
-- 🛡️ **Dual-LLM Architectural Isolation**: Candidate interacts with a sandboxed Helper AI having zero access to ground truth or rubrics. Grading is performed post-submission by an authoritative Judge AI inside strict XML isolation tags.
-- 🎯 **Median-of-N Sequential Sampling**: Production evaluations run $N=3$ sequential evaluations at `temperature = 0.0`. Median dimension aggregation reduces score noise to a standard deviation of $\pm 0.67$ points.
+- 🛡️ **Dual-LLM Architectural Isolation**: Candidate interacts with a sandboxed Helper AI that is isolated from ground truth and rubrics (the helper never receives ground truth or the rubric). Grading is performed post-submission by an authoritative Judge AI inside strict XML isolation tags.
+- 🎯 **Median-of-N Sequential Sampling**: Production evaluations run $N=3$ sequential evaluations at `temperature = 0.0`. Median dimension aggregation reduces score noise (measured mean standard deviation of 0.67 points across 3 calibrated cases).
 - 🪤 **Planted Flaw Majority Voting**: Each case includes intentional, subtle flaws introduced by the assistant. Uncaught flaws trigger deterministic caps on `hallucination_catching` ($\le 4$), while caught flaws trigger floors ($\ge 6$).
 - 🧩 **Comprehensive 8-Case Library**: Diverse case studies spanning Product Retention, International Expansion, Incident Management, E-Commerce Funnels, AI Rollout Strategy, Logistics Fulfillment, API Monetization, and a dedicated **"More Information Needed"** DevOps case study.
-- 🔢 **Automated Arithmetic Case Validation**: Includes [backend/tools/validate_cases.py](backend/tools/validate_cases.py) to mathematically guarantee that all percentages, totals, and deltas in case contexts agree with ground truth notes.
+- 🔢 **Automated Arithmetic Case Validation**: Includes [backend/tools/validate_cases.py](backend/tools/validate_cases.py) to verify that all percentages, totals, and deltas in case contexts agree with ground truth notes.
 - 📊 **Empirical Calibration Suite**: Pre-calibrated against scripted WEAK, MEDIUM, and STRONG candidate tiers demonstrating **100% monotonic ordering integrity ($W < M < S$)** and a **+96.0 point mean separation** ([docs/03-judge-calibration.md](docs/03-judge-calibration.md)).
-- 🚀 **Cloud-Native Deployment**: Production-ready configurations for Neon Serverless PostgreSQL, Render FastAPI web services, and Vercel React SPA with zero-downtime rollback runbooks ([docs/04-deployment.md](docs/04-deployment.md)).
+- 🚀 **Cloud-Native Deployment**: Production-ready configurations for Neon Serverless PostgreSQL, Render FastAPI web services, and Vercel React SPA with rollback runbooks ([docs/04-deployment.md](docs/04-deployment.md)).
 
 ---
 
@@ -40,7 +40,7 @@ Most LLM grading systems suffer from non-deterministic score jitter ($\pm 10-15$
 ```mermaid
 flowchart TD
     subgraph CandidateWorkspace["Candidate Sandbox"]
-        Candidate["Candidate"] -->|Interactive Queries| Helper["Helper AI (Gemini 3.5 Flash)\n• sees prompt + context data\n• ZERO access to ground truth\n• ZERO access to rubric"]
+        Candidate["Candidate"] -->|Interactive Queries| Helper["Helper AI (Gemini 3.5 Flash)\n• sees prompt + context data\n• isolated: no ground truth\n• isolated: no rubric"]
         Helper -->|Collaborative Turns| Candidate
         Candidate -->|Final Recommendation| Submission["Final Answer Submission"]
     end

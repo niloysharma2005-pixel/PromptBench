@@ -120,7 +120,7 @@ This guide documents the end-to-end production deployment procedure for PromptBe
 
 ## Operational Runbooks & Rollback Procedures
 
-### Zero-Downtime Rollback
+### Rollback Runbook
 If a regression or critical defect is detected in production:
 1. **Frontend Rollback**:
    - In Vercel Dashboard, go to **Deployments**.

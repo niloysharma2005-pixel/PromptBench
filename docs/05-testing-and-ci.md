@@ -44,7 +44,7 @@ The repository includes a GitHub Actions workflow in `.github/workflows/ci.yml` 
 2. **PostgreSQL Service Container**: Spins up a clean PostgreSQL 16 container (`promptbench_test`) with health checking.
 3. **Database Migration & Drift Verification**:
    - Executes `alembic upgrade head` to verify migration transactionality.
-   - Runs `alembic check` to guarantee zero model-to-migration schema drift.
+   - Runs `alembic check` to verify no model-to-migration schema drift.
 4. **Backend Test Suite**: Runs all 42 tests via `pytest` with code coverage reports.
 5. **Frontend Production Build**: Runs `npm ci && npm run build` via Vite to catch TypeScript or bundling regressions.
 

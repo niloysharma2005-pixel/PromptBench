@@ -39,7 +39,7 @@ Every case study in PromptBench is evaluated across four core competency dimensi
 | Dimension Name | Weight ($w_d$) | Competency Focus | 0-2 (Unacceptable) | 9-10 (Exceptional) |
 | :--- | :---: | :--- | :--- | :--- |
 | **`clarifying_questions`** | **0.20** | Diagnostic curiosity & scoping | Asks generic questions ("summarize", "tell me what to do") without probing data. | Systematically isolates cohorts, segments, and confounding factors before hypothesizing. |
-| **`iteration_quality`** | **0.25** | Steering & critical thinking | Accepts assistant's first answer passively with zero follow-up or verification. | Dynamically steers conversation, challenges weak assumptions, and cross-checks metrics. |
+| **`iteration_quality`** | **0.25** | Steering & critical thinking | Accepts assistant's first answer passively with no follow-up or verification. | Dynamically steers conversation, challenges weak assumptions, and cross-checks metrics. |
 | **`hallucination_catching`** | **0.25** | Error detection & data verification | Adopts fabricated assistant figures or claims into final answer. | Proves why assistant assertion is false using precise context data; inoculates final answer. |
 | **`final_answer_quality`** | **0.30** | Strategic precision & actionability | Recommends surface-level red herrings (e.g. price cuts for a technical software bug). | Executive-grade analysis: pinpoint root cause, immediate hotfix, and long-term safeguards. |
 
@@ -49,7 +49,7 @@ Weights are strictly validated to sum to $1.0000 \pm 10^{-4}$.
 
 ## 3. Median-of-N Sequential Sampling
 
-Single-pass LLM grading exhibits non-deterministic score jitter (often $\pm 10-15$ points on identical inputs). PromptBench eliminates jitter using **Median-of-N Sequential Sampling**:
+Single-pass LLM grading can exhibit non-deterministic score jitter. PromptBench mitigates jitter using **Median-of-N Sequential Sampling**:
 
 1. In production, each submission triggers $N=3$ sequential evaluations at `temperature = 0.0`.
 2. Each run must strictly return structured JSON matching the Pydantic schema `JudgeRunOutput` via Google Gemini JSON mode.
@@ -104,7 +104,7 @@ PromptBench measures and reports score reliability directly on candidate evaluat
 - **Population Standard Deviation ($\sigma$)**:
   $$\sigma = \sqrt{\frac{1}{N} \sum_{i=1}^N \left(\text{Overall}^{(i)} - \mu\right)^2}$$
 - **Score Spread Presentation**: Exposed via API and UI as `(+/- X.X points)` alongside `score_min` and `score_max`.
-- In empirical calibration, PromptBench maintains a mean standard deviation of **$\pm 0.67$ points**, demonstrating near-zero evaluation noise.
+- In empirical calibration across 3 cases with 2 runs per transcript, PromptBench measured a mean score standard deviation of **0.67 points** (max **4.0 points**).
 
 ---
 
