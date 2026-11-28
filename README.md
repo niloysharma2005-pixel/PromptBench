@@ -155,6 +155,7 @@ cd frontend && npm run build
 - [03-judge-calibration.md](docs/03-judge-calibration.md): Empirical calibration metrics across WEAK, MEDIUM, and STRONG tiers.
 - [04-deployment.md](docs/04-deployment.md): Step-by-step production runbooks for Neon + Render + Vercel.
 - [05-testing-and-ci.md](docs/05-testing-and-ci.md): Test database isolation, schema drift verification, and CI pipelines.
+- [archive/](docs/archive/): Historical project proposals, academic reports, and slide decks preserved for reference.
 
 ---
 
