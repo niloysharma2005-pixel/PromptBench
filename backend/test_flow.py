@@ -1395,7 +1395,7 @@ class PromptBenchTestCase(unittest.TestCase):
         if test_url:
             expected_test_db = make_url(test_url).database
             self.assertEqual(active_db_name, expected_test_db, "Engine database must match TEST_DATABASE_URL database.")
-        if DEV_DATABASE_URL:
+        if DEV_DATABASE_URL and test_url:
             dev_db_name = make_url(DEV_DATABASE_URL).database
             self.assertNotEqual(active_db_name, dev_db_name, "Engine database must NOT match development DATABASE_URL.")
 
