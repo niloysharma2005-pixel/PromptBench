@@ -26,7 +26,13 @@ LLM grading systems can suffer from score variance, prompt injection vulnerabili
 - 🛡️ **Dual-LLM Architectural Isolation**: Candidate interacts with a sandboxed Helper AI that is isolated from ground truth and rubrics (the helper never receives ground truth or the rubric). Grading is performed post-submission by an authoritative Judge AI inside strict XML isolation tags.
 - 🎯 **Median-of-N Sequential Sampling**: Production evaluations run $N=3$ sequential evaluations by default (the free-tier Render configuration uses $N=1$). Median dimension aggregation reduces score noise (a mean standard deviation of 0.67 points was measured with $N=2$ on `gemini-3.5-flash-lite` across 3 cases).
 - 🪤 **Planted Flaw Majority Voting**: Each case includes intentional, subtle flaws introduced by the assistant. Uncaught flaws trigger deterministic caps on `hallucination_catching` ($\le 4$), while caught flaws trigger floors ($\ge 6$).
-- 🧩 **Comprehensive 8-Case Library**: Diverse case studies spanning Product Retention, International Expansion, Incident Management, E-Commerce Funnels, AI Rollout Strategy, Logistics Fulfillment, API Monetization, and a dedicated **"More Information Needed"** DevOps case study.
+- 🧩 **Categorized Case Study Library (8 Curated + 31 Generated)**: On a fresh database, `backend/seed.py` idempotently seeds **39 case studies** (8 curated cases with arithmetic & flaw validation plus 31 generated MIT Sloan / real-world company cases). The dashboard organizes cases into **Demo Case Studies** (`Sudden Churn Spike Investigation`), **Data Diagnosis**, **Strategy Generation**, and **Customer Reasoning**, with category tabs, balanced **Easy / Medium / Hard** difficulty filters, collapsible sections, and search.
+- 🔒 **Anti-Cheating Guards & Demo Exemption**: Regular case studies enforce a server-anchored 30-second minimum investigation timer, copy/paste blocking, character limits (`2,000` chars per chat message, `8,000` chars per final answer), and backend anti-gaming heuristics (near-zero conversation, `<30s` fast submission, pre-written answer similarity, and prompt-extraction detection). The **"Sudden Churn Spike Investigation"** demo case (`sudden-churn-spike`) bypasses all timers, copy/paste blocks, character caps, and anti-gaming flags for friction-free walkthroughs.
+- 🔐 **Pre-Demo Security & Reliability Hardening**:
+  - **Opt-in Mock AI (`USE_MOCK_LLM`)**: Simulated LLM responses require `USE_MOCK_LLM=true` (and are rejected when `ENV=production`).
+  - **Post-Submission Case Reveal**: `reveal_text` is withheld from `QuestionDetail` and only returned in `EvaluationResponse` after submission.
+  - **Rate Limiting & Concurrency**: `slowapi` rate limits protect `/auth/signup`, `/auth/login`, `/submissions/{id}/message`, and `/submissions/{id}/submit`; concurrent submit requests are serialized via PostgreSQL `SELECT ... FOR UPDATE` (returning `409 Conflict` on duplicate submits).
+  - **Hardened Health Checks**: `/health` and `/api/health` mask raw database errors and return HTTP `503` when degraded.
 - 🔢 **Automated Arithmetic Case Validation**: Includes [backend/tools/validate_cases.py](backend/tools/validate_cases.py) to verify that all percentages, totals, and deltas in case contexts agree with ground truth notes.
 - 📊 **Empirical Calibration Suite**: Pre-calibrated against scripted WEAK, MEDIUM, and STRONG candidate tiers demonstrating **100% monotonic ordering integrity ($W < M < S$)** and a **+96.0 point mean separation** ([docs/03-judge-calibration.md](docs/03-judge-calibration.md)).
 - 🚀 **Cloud-Native Deployment**: Production-ready configurations for Neon Serverless PostgreSQL, Render FastAPI web services, and Vercel React SPA with rollback runbooks ([docs/04-deployment.md](docs/04-deployment.md)).
@@ -88,10 +94,12 @@ backend\venv\Scripts\activate
 # Linux/macOS:
 source backend/venv/bin/activate
 
-pip install -r backend/requirements.lock
+# Install Python dependencies
+pip install -r backend/requirements.txt
 
 # Start PostgreSQL and run migrations
 alembic upgrade head
+# Seeds 8 curated cases + 31 generated cases from backend/generated_questions.json (39 on a fresh DB)
 python backend/seed.py
 
 # Start Backend API (runs on http://localhost:8000)
@@ -123,9 +131,12 @@ docker-compose up --build
 | `GEMINI_MODEL` | Backend | Gemini model identifier | `gemini-3.5-flash` |
 | `JWT_SECRET_KEY` | Backend | Secret key for signing JWT auth tokens | `openssl rand -hex 32` |
 | `ENV` | Backend | Runtime environment (`development`, `testing`, `production`) | `development` |
-| `USE_MOCK_LLM` | Backend | Enable offline simulated LLM responses for candidate and judge (`true` in testing, `false` in development/production) | `false` |
+| `USE_MOCK_LLM` | Backend | Enable offline simulated LLM responses for candidate and judge (`true` in testing, rejected in `production`) | `false` |
 | `RUN_LLM_TESTS` | Backend | Enable live Gemini calls during testing | `false` |
 | `JUDGE_RUNS` | Backend | Sequential judge evaluations per submission ($N=3$ default; free-tier Render uses 1) | `3` (`1` on free tier) |
+| `RATE_LIMIT_AUTH` | Backend | `slowapi` rate limit for `/auth/signup` and `/auth/login` | `10/minute` |
+| `RATE_LIMIT_MESSAGE` | Backend | `slowapi` rate limit for `/submissions/{id}/message` | `30/minute` |
+| `RATE_LIMIT_SUBMIT` | Backend | `slowapi` rate limit for `/submissions/{id}/submit` | `10/minute` |
 | `CORS_ORIGINS` | Backend | Comma-separated allowed CORS origins | `http://localhost:5173,http://127.0.0.1:5173` |
 | `VITE_API_URL` | Frontend | Backend API base URL for client requests | `http://localhost:8000/api` |
 
@@ -133,11 +144,14 @@ docker-compose up --build
 
 ## Testing & Quality Assurance
 
-PromptBench maintains **51 automated unit and integration tests** with strict test database isolation:
+PromptBench maintains **52 automated unit and integration tests** with strict test database isolation (`TEST_DATABASE_URL`):
 
 ```bash
-# Run full backend test suite:
-ENV=testing python -m pytest backend/test_flow.py -v
+# Run full backend test suite (uses pytest.ini):
+python -m pytest
+
+# Or run directly with unittest:
+ENV=testing python backend/test_flow.py
 
 # Run mathematical case consistency validation:
 python backend/tools/validate_cases.py
