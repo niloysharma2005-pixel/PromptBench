@@ -5,7 +5,7 @@ import statistics
 from typing import Dict, List, Optional, Any
 from pydantic import BaseModel, Field
 
-from backend.app.config import GEMINI_API_KEY, GEMINI_MODEL, RUN_LLM_TESTS, JUDGE_RUNS
+from backend.app.config import GEMINI_API_KEY, GEMINI_MODEL, RUN_LLM_TESTS, JUDGE_RUNS, USE_MOCK_LLM
 from backend.app.llm_client import get_llm_client
 
 logger = logging.getLogger("judge_llm")
@@ -352,8 +352,8 @@ def call_judge_ai(
     """
     num_runs = judge_runs if judge_runs is not None else JUDGE_RUNS
 
-    # Mock evaluation in test mode or when no Gemini API key is configured
-    if not RUN_LLM_TESTS or not GEMINI_API_KEY:
+    # Mock evaluation in test mode
+    if USE_MOCK_LLM and not RUN_LLM_TESTS:
         weights = extract_rubric_weights(rubric_json)
         mock_scores = {dim: 8 for dim in weights}
         

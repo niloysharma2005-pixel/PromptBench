@@ -35,8 +35,6 @@ class QuestionDetail(BaseModel):
     difficulty: str
     prompt_text: str
     context_data: str
-    summary: Optional[str] = None
-    reveal_text: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -106,6 +104,7 @@ class EvaluationResponse(BaseModel):
     question_title: Optional[str] = None
     question_difficulty: Optional[str] = None
     question_category: Optional[str] = None
+    reveal_text: Optional[str] = None
     final_answer_text: Optional[str] = None
     transcript: Optional[List[TranscriptTurnResponse]] = None
 

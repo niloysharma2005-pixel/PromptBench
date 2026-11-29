@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
+from backend.app.limiter import limiter
+from backend.app.config import RATE_LIMIT_AUTH
 from backend.app.db import get_db
 from backend.app.models import User
 from backend.app.schemas import UserSignup, UserLogin, Token
@@ -32,7 +34,8 @@ def get_current_user(
     return user
 
 @router.post("/signup", status_code=status.HTTP_201_CREATED)
-def signup(user_data: UserSignup, db: Session = Depends(get_db)):
+@limiter.limit(RATE_LIMIT_AUTH)
+def signup(request: Request, user_data: UserSignup, db: Session = Depends(get_db)):
     # Check if email is already taken
     existing_user = db.query(User).filter(User.email == user_data.email).first()
     if existing_user:
@@ -54,7 +57,8 @@ def signup(user_data: UserSignup, db: Session = Depends(get_db)):
     return {"message": "account created"}
 
 @router.post("/login", response_model=Token)
-def login(credentials: UserLogin, db: Session = Depends(get_db)):
+@limiter.limit(RATE_LIMIT_AUTH)
+def login(request: Request, credentials: UserLogin, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == credentials.email).first()
     if not user or not verify_password(credentials.password, user.password_hash):
         raise HTTPException(

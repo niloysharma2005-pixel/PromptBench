@@ -6,7 +6,7 @@ PromptBench enforces automated testing, schema verification, and database isolat
 
 ## 1. Test Architecture Overview
 
-The test suite is consolidated in `backend/test_flow.py` and runs via `pytest`. It comprises **42 deterministic unit and integration tests** covering:
+The test suite is consolidated in `backend/test_flow.py` and runs via `pytest`. It comprises **51 deterministic unit and integration tests** covering:
 - **Authentication & Authorization**: Password hashing (bcrypt), JWT generation/validation, token expiration, authorization guards.
 - **Database Isolation & Integrity**: Compound unique constraint enforcement on `(submission_id, turn_index)`, transaction rollback on integrity error, seed idempotence, and non-destructive data preservation.
 - **Grading & Reliability Engine**: Median-of-N aggregation, deterministic cap/floor consistency overrides, dynamic weight renormalization, score variance/standard deviation, and dimension schema validation.
@@ -40,13 +40,12 @@ def check_test_db_isolation(dev_url: str = None, test_url: str = None):
 The repository includes a GitHub Actions workflow in `.github/workflows/ci.yml` that executes on every push and pull request to `main` and `cleanup/*` branches.
 
 ### Workflow Stages
-1. **Linting & Code Formatting**: Static analysis on backend and frontend code.
-2. **PostgreSQL Service Container**: Spins up a clean PostgreSQL 16 container (`promptbench_test`) with health checking.
-3. **Database Migration & Drift Verification**:
+1. **PostgreSQL Service Container**: Spins up a clean PostgreSQL 16 container (`promptbench_test`) with health checking.
+2. **Database Migration & Drift Verification**:
    - Executes `alembic upgrade head` to verify migration transactionality.
    - Runs `alembic check` to verify no model-to-migration schema drift.
-4. **Backend Test Suite**: Runs all 42 tests via `pytest` with code coverage reports.
-5. **Frontend Production Build**: Runs `npm ci && npm run build` via Vite to catch TypeScript or bundling regressions.
+3. **Backend Test Suite**: Runs `python backend/test_flow.py`.
+4. **Frontend Production Build**: Runs `npm ci && npm run build` via Vite to verify frontend assets build cleanly.
 
 ---
 
