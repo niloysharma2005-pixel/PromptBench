@@ -2,6 +2,16 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import client from '../api/client';
 
+const MIN_SUBMISSION_SECONDS = 30;
+const MAX_CHAT_CHARS = 2000;
+const MAX_ANSWER_CHARS = 8000;
+
+const formatDuration = (totalSeconds) => {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
 export default function CaseWorkspace() {
   const { submissionId } = useParams();
   const navigate = useNavigate();
@@ -10,6 +20,9 @@ export default function CaseWorkspace() {
   const [transcript, setTranscript] = useState([]);
   const [finalAnswer, setFinalAnswer] = useState('');
   const [status, setStatus] = useState('in_progress');
+  const [startedAtMs, setStartedAtMs] = useState(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [guardNotice, setGuardNotice] = useState('');
 
   const [message, setMessage] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
@@ -19,13 +32,20 @@ export default function CaseWorkspace() {
   const [error, setError] = useState('');
 
   const chatEndRef = useRef(null);
+  const noticeTimerRef = useRef(null);
+
+  const isDemoCase = Boolean(
+    question?.is_demo ||
+    question?.slug === 'sudden-churn-spike' ||
+    question?.title === 'Sudden Churn Spike Investigation'
+  );
 
   useEffect(() => {
     const fetchSubmission = async () => {
       try {
         const response = await client.get(`/submissions/${submissionId}`);
         const data = response.data;
-        
+
         // If already successfully submitted, go straight to results
         if (data.status === 'submitted') {
           navigate(`/results/${submissionId}`);
@@ -36,6 +56,11 @@ export default function CaseWorkspace() {
         setTranscript(data.transcript || []);
         setFinalAnswer(data.final_answer_text || '');
         setStatus(data.status);
+
+        const parsedStart = data.started_at ? Date.parse(data.started_at) : NaN;
+        const anchorMs = Number.isNaN(parsedStart) ? Date.now() : parsedStart;
+        setStartedAtMs(anchorMs);
+        setElapsedSeconds(Math.max(0, Math.floor((Date.now() - anchorMs) / 1000)));
       } catch (err) {
         if (err.response && err.response.status === 403) {
           setError("Forbidden: You do not have permission to access this case session.");
@@ -50,13 +75,52 @@ export default function CaseWorkspace() {
   }, [submissionId, navigate]);
 
   useEffect(() => {
+    if (!startedAtMs || isDemoCase || status === 'submitted') return;
+
+    const tick = () => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)));
+    };
+    tick();
+    const intervalId = setInterval(tick, 1000);
+    return () => clearInterval(intervalId);
+  }, [startedAtMs, isDemoCase, status]);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     // Scroll to bottom of chat
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [transcript]);
 
+  const showGuardNotice = (text) => {
+    setGuardNotice(text);
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = setTimeout(() => {
+      setGuardNotice('');
+    }, 4000);
+  };
+
+  const handleBlockedCopyPaste = (e) => {
+    if (isDemoCase) return;
+    e.preventDefault();
+    showGuardNotice('Copy/paste is disabled for non-demo case studies to encourage original analysis.');
+  };
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!message.trim() || chatLoading) return;
+    if (!isDemoCase && message.length > MAX_CHAT_CHARS) {
+      showGuardNotice(`Chat messages are limited to ${MAX_CHAT_CHARS.toLocaleString()} characters.`);
+      return;
+    }
 
     const userMsg = message;
     setMessage('');
@@ -78,9 +142,16 @@ export default function CaseWorkspace() {
     }
   };
 
+  const remainingSeconds = isDemoCase ? 0 : Math.max(0, MIN_SUBMISSION_SECONDS - elapsedSeconds);
+  const isTimeLocked = !isDemoCase && remainingSeconds > 0;
+
   const handleSubmitAnswer = async () => {
-    if (!finalAnswer.trim() || submitLoading) return;
-    
+    if (!finalAnswer.trim() || submitLoading || isTimeLocked) return;
+    if (!isDemoCase && finalAnswer.length > MAX_ANSWER_CHARS) {
+      showGuardNotice(`Final answer is limited to ${MAX_ANSWER_CHARS.toLocaleString()} characters.`);
+      return;
+    }
+
     setSubmitLoading(true);
     setError('');
 
@@ -135,13 +206,26 @@ export default function CaseWorkspace() {
       {/* LEFT PANE: Prompt, Context, final answer input */}
       <div className="w-full md:w-1/2 flex flex-col border-r border-slate-200 bg-white overflow-y-auto p-6 space-y-6">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${getDifficultyBadgeColor(question?.difficulty)}`}>
-              {question?.difficulty?.toUpperCase()}
-            </span>
-            <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full border bg-slate-50 text-slate-700 border-slate-200">
-              {question?.category?.replace('_', ' ')}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-2">
+              <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${getDifficultyBadgeColor(question?.difficulty)}`}>
+                {question?.difficulty?.toUpperCase()}
+              </span>
+              <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full border bg-slate-50 text-slate-700 border-slate-200">
+                {question?.category?.replace('_', ' ')}
+              </span>
+              {isDemoCase && (
+                <span className="px-2.5 py-0.5 text-xs font-bold rounded-full border bg-teal-50 text-teal-700 border-teal-200">
+                  DEMO MODE • RESTRICTIONS BYPASSED
+                </span>
+              )}
+            </div>
+
+            {!isDemoCase && (
+              <span className="text-xs font-mono font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
+                Elapsed: {formatDuration(elapsedSeconds)}
+              </span>
+            )}
           </div>
           <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">{question?.title}</h1>
         </div>
@@ -152,18 +236,32 @@ export default function CaseWorkspace() {
           </div>
         )}
 
+        {guardNotice && (
+          <div className="bg-amber-50 text-amber-800 p-3 rounded-xl border border-amber-200 text-xs font-medium">
+            {guardNotice}
+          </div>
+        )}
+
         {status === 'evaluation_failed' && (
           <div className="bg-amber-50 text-amber-800 p-4 rounded-xl border border-amber-200 text-sm">
             <strong>Evaluation failed:</strong> We couldn't complete the evaluation of your response. You can refine your final answer below and try submitting again.
           </div>
         )}
 
-        <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
+        <div
+          className={`bg-slate-50 rounded-xl p-4 border border-slate-100 ${!isDemoCase ? 'select-none' : ''}`}
+          onCopy={!isDemoCase ? handleBlockedCopyPaste : undefined}
+          onCut={!isDemoCase ? handleBlockedCopyPaste : undefined}
+        >
           <h2 className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Case Study Prompt</h2>
           <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap">{question?.prompt_text}</p>
         </div>
 
-        <div>
+        <div
+          className={!isDemoCase ? 'select-none' : ''}
+          onCopy={!isDemoCase ? handleBlockedCopyPaste : undefined}
+          onCut={!isDemoCase ? handleBlockedCopyPaste : undefined}
+        >
           <h2 className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Public Dataset / Context</h2>
           <pre className="bg-slate-900 text-slate-200 rounded-xl p-4 text-xs overflow-x-auto leading-relaxed whitespace-pre-wrap font-mono">
             {question?.context_data}
@@ -171,10 +269,20 @@ export default function CaseWorkspace() {
         </div>
 
         <div className="flex-grow flex flex-col min-h-[200px]">
-          <h2 className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Your Final Written Answer</h2>
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-xs font-bold text-slate-600 uppercase tracking-wider">Your Final Written Answer</h2>
+            {!isDemoCase && (
+              <span className="text-xs text-slate-400 font-mono">
+                {finalAnswer.length.toLocaleString()} / {MAX_ANSWER_CHARS.toLocaleString()}
+              </span>
+            )}
+          </div>
           <textarea
             value={finalAnswer}
             onChange={(e) => setFinalAnswer(e.target.value)}
+            onPaste={!isDemoCase ? handleBlockedCopyPaste : undefined}
+            onCopy={!isDemoCase ? handleBlockedCopyPaste : undefined}
+            maxLength={!isDemoCase ? MAX_ANSWER_CHARS : undefined}
             disabled={submitLoading}
             className="w-full flex-grow px-4 py-3 border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm resize-none"
             placeholder="Type your final diagnosis and recommendation here based on your investigation..."
@@ -184,9 +292,9 @@ export default function CaseWorkspace() {
         <div>
           <button
             onClick={handleSubmitAnswer}
-            disabled={submitLoading || !finalAnswer.trim()}
+            disabled={submitLoading || !finalAnswer.trim() || isTimeLocked}
             className={`w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm shadow transition duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 flex justify-center items-center ${
-              (submitLoading || !finalAnswer.trim()) ? 'opacity-70 cursor-not-allowed' : ''
+              (submitLoading || !finalAnswer.trim() || isTimeLocked) ? 'opacity-70 cursor-not-allowed' : ''
             }`}
           >
             {submitLoading ? (
@@ -194,6 +302,8 @@ export default function CaseWorkspace() {
                 <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
                 Evaluating your response...
               </>
+            ) : isTimeLocked ? (
+              `Investigate with Helper AI (${remainingSeconds}s remaining)`
             ) : status === 'evaluation_failed' ? (
               'Retry Evaluation'
             ) : (
@@ -262,15 +372,23 @@ export default function CaseWorkspace() {
         </div>
 
         {/* Chat input box */}
-        <form onSubmit={handleSendMessage} className="bg-white border-t border-slate-200 p-4 flex gap-2">
+        <form onSubmit={handleSendMessage} className="bg-white border-t border-slate-200 p-4 flex items-center gap-2">
           <input
             type="text"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
+            onPaste={!isDemoCase ? handleBlockedCopyPaste : undefined}
+            onCopy={!isDemoCase ? handleBlockedCopyPaste : undefined}
+            maxLength={!isDemoCase ? MAX_CHAT_CHARS : undefined}
             disabled={chatLoading}
             placeholder="Ask your helper assistant a question..."
             className="flex-grow px-4 py-2 border border-slate-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
           />
+          {!isDemoCase && (
+            <span className="text-[11px] text-slate-400 font-mono whitespace-nowrap">
+              {message.length}/{MAX_CHAT_CHARS}
+            </span>
+          )}
           <button
             type="submit"
             disabled={chatLoading || !message.trim()}

@@ -23,6 +23,7 @@ class QuestionList(BaseModel):
     title: str
     category: str
     difficulty: str
+    summary: Optional[str] = None
 
     class Config:
         from_attributes = True

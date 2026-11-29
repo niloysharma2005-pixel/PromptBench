@@ -11,7 +11,7 @@ from backend.app.schemas import SubmissionCreate, SubmissionResponse, MessageCre
 from backend.app.auth import get_current_user
 from backend.app.candidate_llm import call_helper_ai
 from backend.app.judge_llm import call_judge_ai
-from backend.app.anti_gaming import run_anti_gaming_checks
+from backend.app.anti_gaming import run_anti_gaming_checks, is_demo_question
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
 logger = logging.getLogger("submissions")
@@ -79,15 +79,19 @@ def get_submission(
     return {
         "id": submission.id,
         "status": submission.status,
+        "started_at": submission.started_at.isoformat() if submission.started_at else None,
+        "is_demo": is_demo_question(submission.question),
         "final_answer_text": submission.final_answer_text,
         "question_id": submission.question_id,
         "question": {
             "id": submission.question.id,
+            "slug": submission.question.slug,
             "title": submission.question.title,
             "category": submission.question.category,
             "difficulty": submission.question.difficulty,
             "prompt_text": submission.question.prompt_text,
-            "context_data": submission.question.context_data
+            "context_data": submission.question.context_data,
+            "is_demo": is_demo_question(submission.question)
         },
         "transcript": [{"role": t.role, "content": t.content} for t in turns]
     }
@@ -228,16 +232,17 @@ def submit_answer(
     
     transcript_list = [{"role": turn.role, "content": turn.content} for turn in turns]
 
-    # Run anti-gaming checks (uses original submission times)
+    # Run anti-gaming checks (uses original submission times; bypassed for demo case)
+    question = submission.question
     anti_gaming_flags = run_anti_gaming_checks(
         started_at=submission.started_at,
         submitted_at=submission.submitted_at,
         transcript_turns=transcript_list,
-        final_answer_text=submission.final_answer_text
+        final_answer_text=submission.final_answer_text,
+        is_demo=is_demo_question(question),
     )
 
     # Call Judge AI
-    question = submission.question
     try:
         eval_result = call_judge_ai(
             prompt_text=question.prompt_text,
