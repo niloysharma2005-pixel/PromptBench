@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: promptbench-backend
+    env: python
+    region: oregon
+    plan: free
+    buildCommand: "pip install -r backend/requirements.lock"
+    startCommand: "alembic upgrade head && python backend/seed.py && uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ENV
+        value: production
+      - key: RUN_LLM_TESTS
+        value: "false"
+      # Free-tier Google Gemini API applies strict rate limits (20 requests/day on preview models).
+      # Default to 1 on free hosting to avoid 429 quota exhaustion; see docs/04-deployment.md on how to raise to 3.
+      - key: JUDGE_RUNS
+        value: "1"

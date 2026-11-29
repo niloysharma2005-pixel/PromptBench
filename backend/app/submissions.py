@@ -1,7 +1,10 @@
 import logging
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from backend.app.config import RATE_LIMIT_MESSAGE, RATE_LIMIT_SUBMIT
+from backend.app.limiter import limiter
 from backend.app.db import get_db
 from backend.app.models import Submission, Question, TranscriptTurn, Evaluation
 from backend.app.schemas import SubmissionCreate, SubmissionResponse, MessageCreate, MessageResponse, SubmitFinal, EvaluationResponse
@@ -12,6 +15,18 @@ from backend.app.anti_gaming import run_anti_gaming_checks
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
 logger = logging.getLogger("submissions")
+
+def format_helper_history(turns: list, max_turns: int = 40) -> list:
+    recent = turns[-max_turns:]
+    while recent and (getattr(recent[0], "role", None) or (recent[0].get("role") if isinstance(recent[0], dict) else "")) != "user":
+        recent = recent[1:]
+    return [
+        {
+            "role": t.role if hasattr(t, "role") else t["role"],
+            "content": t.content if hasattr(t, "content") else t["content"]
+        }
+        for t in recent
+    ]
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_submission(
@@ -78,7 +93,9 @@ def get_submission(
     }
 
 @router.post("/{submission_id}/message", response_model=MessageResponse)
+@limiter.limit(RATE_LIMIT_MESSAGE)
 def add_message(
+    request: Request,
     submission_id: int,
     payload: MessageCreate,
     db: Session = Depends(get_db),
@@ -105,39 +122,51 @@ def add_message(
             detail="Submission is not in progress"
         )
 
-    # Save candidate's message
-    user_turn_index = db.query(TranscriptTurn).filter(
-        TranscriptTurn.submission_id == submission.id
-    ).count()
-    
-    user_turn = TranscriptTurn(
-        submission_id=submission.id,
-        turn_index=user_turn_index,
-        role="user",
-        content=payload.message,
-        created_at=datetime.now(timezone.utc)
-    )
-    db.add(user_turn)
-    db.commit()
-    db.refresh(user_turn)
+    def _save_turn_with_retry(sub_id: int, role: str, content: str) -> TranscriptTurn:
+        try:
+            idx = db.query(TranscriptTurn).filter(TranscriptTurn.submission_id == sub_id).count()
+            t = TranscriptTurn(
+                submission_id=sub_id,
+                turn_index=idx,
+                role=role,
+                content=content,
+                created_at=datetime.now(timezone.utc)
+            )
+            db.add(t)
+            db.commit()
+            db.refresh(t)
+            return t
+        except IntegrityError:
+            db.rollback()
+            idx = db.query(TranscriptTurn).filter(TranscriptTurn.submission_id == sub_id).count()
+            t = TranscriptTurn(
+                submission_id=sub_id,
+                turn_index=idx,
+                role=role,
+                content=content,
+                created_at=datetime.now(timezone.utc)
+            )
+            db.add(t)
+            db.commit()
+            db.refresh(t)
+            return t
 
-    # Fetch all turns for this submission to pass history to helper LLM
-    db_turns = db.query(TranscriptTurn).filter(
-        TranscriptTurn.submission_id == submission.id
-    ).order_index = TranscriptTurn.turn_index.asc()
-    
-    # Wait, we need to order them correctly
+    # Save candidate's message
+    user_turn = _save_turn_with_retry(submission.id, "user", payload.message)
+
+    # Fetch all turns for this submission to pass history to helper LLM (capped to last 40 turns, starting with user)
     turns = db.query(TranscriptTurn).filter(
         TranscriptTurn.submission_id == submission.id
     ).order_by(TranscriptTurn.turn_index.asc()).all()
     
-    history = [{"role": turn.role, "content": turn.content} for turn in turns]
+    history = format_helper_history(turns, max_turns=40)
     
     try:
         reply = call_helper_ai(
             prompt_text=submission.question.prompt_text,
             context_data=submission.question.context_data,
-            history=history
+            history=history,
+            planted_flaws=submission.question.planted_flaws
         )
     except Exception as e:
         # If helper LLM fails, rollback the user turn we just added to keep transcript clean
@@ -149,24 +178,14 @@ def add_message(
         )
 
     # Save helper AI's reply
-    assistant_turn_index = db.query(TranscriptTurn).filter(
-        TranscriptTurn.submission_id == submission.id
-    ).count()
-    
-    assistant_turn = TranscriptTurn(
-        submission_id=submission.id,
-        turn_index=assistant_turn_index,
-        role="assistant",
-        content=reply,
-        created_at=datetime.now(timezone.utc)
-    )
-    db.add(assistant_turn)
-    db.commit()
+    assistant_turn = _save_turn_with_retry(submission.id, "assistant", reply)
     
     return {"reply": reply}
 
 @router.post("/{submission_id}/submit", response_model=EvaluationResponse)
+@limiter.limit(RATE_LIMIT_SUBMIT)
 def submit_answer(
+    request: Request,
     submission_id: int,
     payload: SubmitFinal,
     db: Session = Depends(get_db),
@@ -196,11 +215,11 @@ def submit_answer(
     # First submission or retry logic
     is_retry = submission.status == "evaluation_failed"
     
+    submission.final_answer_text = payload.final_answer_text
     if not is_retry:
-        submission.final_answer_text = payload.final_answer_text
         submission.submitted_at = datetime.now(timezone.utc)
-        db.commit()
-        db.refresh(submission)
+    db.commit()
+    db.refresh(submission)
     
     # Load transcript turns for anti-gaming checks and Judge evaluation
     turns = db.query(TranscriptTurn).filter(
@@ -226,19 +245,41 @@ def submit_answer(
             transcript=transcript_list,
             final_answer=submission.final_answer_text,
             ground_truth_notes=question.ground_truth_notes,
-            rubric_json=question.rubric_json
+            rubric_json=question.rubric_json,
+            planted_flaws=question.planted_flaws,
+            key_findings=question.key_findings,
+            red_herrings=question.red_herrings,
+            must_include=question.must_include
         )
         
         # Successful evaluation: Create evaluation record, update status to submitted.
         # To avoid duplicates on retry success, delete any existing failed evaluation entries (normally none should exist)
         db.query(Evaluation).filter(Evaluation.submission_id == submission.id).delete()
         
+        raw_runs_payload = {
+            "runs": eval_result.get("raw_runs"),
+            "adjustments": eval_result.get("adjustments", []),
+            "score_spread": {
+                "std_dev": eval_result.get("score_std_dev", 0.0),
+                "min": eval_result.get("score_min"),
+                "max": eval_result.get("score_max"),
+                "variance": eval_result.get("score_variance", 0.0)
+            }
+        }
+
         evaluation = Evaluation(
             submission_id=submission.id,
             overall_score=eval_result["overall_score"],
             dimension_scores_json=eval_result["dimension_scores"],
+            dimension_reasoning_json=eval_result.get("dimension_reasoning"),
+            flaw_results_json=eval_result.get("flaw_results"),
+            raw_runs_json=raw_runs_payload,
             judge_reasoning=eval_result["reasoning"],
             anti_gaming_flags=anti_gaming_flags,
+            model=eval_result.get("model"),
+            prompt_version=eval_result.get("prompt_version"),
+            judge_runs=eval_result.get("judge_runs"),
+            score_variance=eval_result.get("score_variance"),
             created_at=datetime.now(timezone.utc)
         )
         db.add(evaluation)
@@ -253,8 +294,17 @@ def submit_answer(
             submission_id=submission.id,
             overall_score=evaluation.overall_score,
             dimension_scores_json=evaluation.dimension_scores_json,
+            dimension_reasoning_json=evaluation.dimension_reasoning_json,
+            flaw_results_json=evaluation.flaw_results_json,
             judge_reasoning=evaluation.judge_reasoning,
             anti_gaming_flags=evaluation.anti_gaming_flags,
+            model=evaluation.model,
+            prompt_version=evaluation.prompt_version,
+            judge_runs=evaluation.judge_runs,
+            score_variance=evaluation.score_variance,
+            score_std_dev=eval_result.get("score_std_dev"),
+            score_min=eval_result.get("score_min"),
+            score_max=eval_result.get("score_max"),
             created_at=evaluation.created_at,
             question_title=question.title,
             question_difficulty=question.difficulty,
