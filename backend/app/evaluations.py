@@ -102,6 +102,7 @@ def get_submission_evaluation(
         question_title=question.title,
         question_difficulty=question.difficulty,
         question_category=question.category,
+        reveal_text=question.reveal_text,
         final_answer_text=submission.final_answer_text,
         transcript=[
             {"role": t.role, "content": t.content, "created_at": t.created_at}

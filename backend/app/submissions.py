@@ -251,10 +251,28 @@ def submit_answer(
             red_herrings=question.red_herrings,
             must_include=question.must_include
         )
-        
+
+        # Re-read the submission with row locking to handle concurrent submissions
+        locked_submission = (
+            db.query(Submission)
+            .filter(Submission.id == submission_id)
+            .with_for_update()
+            .populate_existing()
+            .first()
+        )
+        if not locked_submission or locked_submission.status == "submitted":
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Submission has already been evaluated"
+            )
+
+        # Set final_answer_text on the locked row to this request's answer, then save as before
+        locked_submission.final_answer_text = payload.final_answer_text
+
         # Successful evaluation: Create evaluation record, update status to submitted.
         # To avoid duplicates on retry success, delete any existing failed evaluation entries (normally none should exist)
-        db.query(Evaluation).filter(Evaluation.submission_id == submission.id).delete()
+        db.query(Evaluation).filter(Evaluation.submission_id == locked_submission.id).delete()
         
         raw_runs_payload = {
             "runs": eval_result.get("raw_runs"),
@@ -268,7 +286,7 @@ def submit_answer(
         }
 
         evaluation = Evaluation(
-            submission_id=submission.id,
+            submission_id=locked_submission.id,
             overall_score=eval_result["overall_score"],
             dimension_scores_json=eval_result["dimension_scores"],
             dimension_reasoning_json=eval_result.get("dimension_reasoning"),
@@ -283,7 +301,7 @@ def submit_answer(
             created_at=datetime.now(timezone.utc)
         )
         db.add(evaluation)
-        submission.status = "submitted"
+        locked_submission.status = "submitted"
         db.commit()
         db.refresh(evaluation)
         
@@ -291,7 +309,7 @@ def submit_answer(
         # Note: mapping JSON data correctly to returning structure
         return EvaluationResponse(
             id=evaluation.id,
-            submission_id=submission.id,
+            submission_id=locked_submission.id,
             overall_score=evaluation.overall_score,
             dimension_scores_json=evaluation.dimension_scores_json,
             dimension_reasoning_json=evaluation.dimension_reasoning_json,
@@ -309,17 +327,26 @@ def submit_answer(
             question_title=question.title,
             question_difficulty=question.difficulty,
             question_category=question.category,
-            final_answer_text=submission.final_answer_text,
+            reveal_text=question.reveal_text,
+            final_answer_text=locked_submission.final_answer_text,
             transcript=[
                 {"role": t.role, "content": t.content, "created_at": t.created_at}
                 for t in turns
             ]
         )
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Judge evaluation failed for submission {submission_id}: {str(e)}", exc_info=True)
-        # Transition to evaluation_failed
-        submission.status = "evaluation_failed"
-        db.commit()
+        db.rollback()
+        try:
+            curr_sub = db.query(Submission).filter(Submission.id == submission_id).first()
+            if curr_sub and curr_sub.status != "submitted":
+                curr_sub.status = "evaluation_failed"
+                db.commit()
+        except Exception as status_err:
+            logger.error(f"Failed to record evaluation_failed status: {status_err}")
+            db.rollback()
         
         # Safe user-facing error message
         raise HTTPException(

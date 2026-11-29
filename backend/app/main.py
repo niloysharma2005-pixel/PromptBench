@@ -1,4 +1,5 @@
 import os
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
@@ -12,6 +13,8 @@ from backend.app.submissions import router as submissions_router
 from backend.app.evaluations import router as evaluations_router
 from backend.app.config import validate_config
 from backend.app.db import SessionLocal
+
+logger = logging.getLogger("main")
 
 # Run configuration check on startup
 validate_config()
@@ -49,9 +52,10 @@ def health():
         db.execute(text("SELECT 1"))
         db_status = "connected"
     except Exception as e:
+        logger.error(f"Database health check failed: {e}", exc_info=True)
         return JSONResponse(
             status_code=503,
-            content={"status": "degraded", "database": f"error: {str(e)}"}
+            content={"status": "degraded", "database": "unavailable"}
         )
     finally:
         db.close()

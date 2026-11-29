@@ -21,7 +21,7 @@ services:
         sync: false
       - key: ENV
         value: production
-      - key: RUN_LLM_TESTS
+      - key: USE_MOCK_LLM
         value: "false"
       # Free-tier Google Gemini API applies strict rate limits (20 requests/day on preview models).
       # Default to 1 on free hosting to avoid 429 quota exhaustion; see docs/04-deployment.md on how to raise to 3.

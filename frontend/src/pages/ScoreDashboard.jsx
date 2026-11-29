@@ -138,6 +138,16 @@ export default function ScoreDashboard() {
         </div>
       </div>
 
+      {/* Case Reveal */}
+      {evaluation?.reveal_text && (
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm mb-8">
+          <h2 className="text-sm font-bold text-slate-600 uppercase tracking-wider mb-3">Case Reveal</h2>
+          <div className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap bg-slate-50 border border-slate-100 rounded-xl p-4">
+            {evaluation.reveal_text}
+          </div>
+        </div>
+      )}
+
       {/* Candidate Response Transcript */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm mb-8">
         <h2 className="text-sm font-bold text-slate-600 uppercase tracking-wider mb-3">Saved Conversation</h2>

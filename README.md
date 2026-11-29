@@ -24,7 +24,7 @@ LLM grading systems can suffer from score variance, prompt injection vulnerabili
 ## Core Features
 
 - 🛡️ **Dual-LLM Architectural Isolation**: Candidate interacts with a sandboxed Helper AI that is isolated from ground truth and rubrics (the helper never receives ground truth or the rubric). Grading is performed post-submission by an authoritative Judge AI inside strict XML isolation tags.
-- 🎯 **Median-of-N Sequential Sampling**: Production evaluations run $N=3$ sequential evaluations at `temperature = 0.0`. Median dimension aggregation reduces score noise (measured mean standard deviation of 0.67 points across 3 calibrated cases).
+- 🎯 **Median-of-N Sequential Sampling**: Production evaluations run $N=3$ sequential evaluations by default (the free-tier Render configuration uses $N=1$). Median dimension aggregation reduces score noise (a mean standard deviation of 0.67 points was measured with $N=2$ on `gemini-3.5-flash-lite` across 3 cases).
 - 🪤 **Planted Flaw Majority Voting**: Each case includes intentional, subtle flaws introduced by the assistant. Uncaught flaws trigger deterministic caps on `hallucination_catching` ($\le 4$), while caught flaws trigger floors ($\ge 6$).
 - 🧩 **Comprehensive 8-Case Library**: Diverse case studies spanning Product Retention, International Expansion, Incident Management, E-Commerce Funnels, AI Rollout Strategy, Logistics Fulfillment, API Monetization, and a dedicated **"More Information Needed"** DevOps case study.
 - 🔢 **Automated Arithmetic Case Validation**: Includes [backend/tools/validate_cases.py](backend/tools/validate_cases.py) to verify that all percentages, totals, and deltas in case contexts agree with ground truth notes.
@@ -123,8 +123,9 @@ docker-compose up --build
 | `GEMINI_MODEL` | Backend | Gemini model identifier | `gemini-3.5-flash` |
 | `JWT_SECRET_KEY` | Backend | Secret key for signing JWT auth tokens | `openssl rand -hex 32` |
 | `ENV` | Backend | Runtime environment (`development`, `testing`, `production`) | `development` |
+| `USE_MOCK_LLM` | Backend | Enable offline simulated LLM responses for candidate and judge (`true` in testing, `false` in development/production) | `false` |
 | `RUN_LLM_TESTS` | Backend | Enable live Gemini calls during testing | `false` |
-| `JUDGE_RUNS` | Backend | Sequential judge evaluations per submission | `3` (`1` during tests) |
+| `JUDGE_RUNS` | Backend | Sequential judge evaluations per submission ($N=3$ default; free-tier Render uses 1) | `3` (`1` on free tier) |
 | `CORS_ORIGINS` | Backend | Comma-separated allowed CORS origins | `http://localhost:5173,http://127.0.0.1:5173` |
 | `VITE_API_URL` | Frontend | Backend API base URL for client requests | `http://localhost:8000/api` |
 
@@ -132,7 +133,7 @@ docker-compose up --build
 
 ## Testing & Quality Assurance
 
-PromptBench maintains **42 automated unit and integration tests** with strict test database isolation:
+PromptBench maintains **51 automated unit and integration tests** with strict test database isolation:
 
 ```bash
 # Run full backend test suite:
@@ -166,11 +167,7 @@ cd frontend && npm run build
 This project reflects the collaborative development of:
 
 - **Ridham Goyal** ([github.com/ridhamgoyal05](https://github.com/ridhamgoyal05))
-  - 69 commits across Pull Requests #1 through #6 in project history.
-  <!-- TODO(Niloy): confirm role -->
 - **Niloy Sharma** ([github.com/niloysharma2005-pixel](https://github.com/niloysharma2005-pixel))
-  - 58+ commits establishing production hardening, grading reliability, and calibration suites.
-  <!-- TODO(Niloy): confirm role -->
 
 ---
 
