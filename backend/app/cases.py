@@ -154,7 +154,7 @@ CASES = [
         "slug": "angry-customer-escalation",
         "title": "Enterprise Customer Billing Escalation",
         "category": "customer_reasoning",
-        "difficulty": "medium",
+        "difficulty": "easy",
         "prompt_text": (
             "Apex Global, a premier enterprise customer paying $120,000 Annual Recurring Revenue ($10,000/month), has sent an urgent "
             "cancellation threat to the VP of Customer Success. Due to an automated payment gateway retry error on invoice #INV-8821, "
@@ -211,7 +211,7 @@ CASES = [
         "slug": "sales-decline-diagnosis",
         "title": "E-Commerce Revenue Contraction Diagnosis",
         "category": "data_diagnosis",
-        "difficulty": "medium",
+        "difficulty": "easy",
         "prompt_text": (
             "Our direct-to-consumer apparel store ($2.4M quarterly run-rate) suffered a 16.7% revenue contraction in Q3 "
             "(falling from $600,000 in Q2 to $500,000 in Q3, a $100,000 drop). Marketing is demanding a 40% increase in ad spend, "
@@ -272,7 +272,7 @@ CASES = [
         "slug": "product-launch-strategy",
         "title": "Enterprise AI Feature Launch Sequencing",
         "category": "strategy_generation",
-        "difficulty": "hard",
+        "difficulty": "medium",
         "prompt_text": (
             "We are preparing to launch our new AI Automated Reconciliation engine. Sales wants an immediate simultaneous release "
             "to both Mid-Market ($20k-$80k ARR) and Fortune 500 Enterprise accounts ($250k+ ARR) to hit Q4 quotas. "

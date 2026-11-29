@@ -62,13 +62,19 @@ def seed_database(db=None, clear_existing: bool = False):
                 with open(generated_json_path, "r", encoding="utf-8") as f:
                     generated_cases = json.load(f)
 
-                existing_slugs = {row[0] for row in db.query(Question.slug).filter(Question.slug.isnot(None)).all()}
-                existing_titles = {row[0] for row in db.query(Question.title).all()}
+                existing_by_title = {q.title: q for q in db.query(Question).all()}
+                existing_slugs = {q.slug for q in existing_by_title.values() if q.slug}
 
                 additional_seeded = 0
                 for item in generated_cases:
                     title = item.get("title", "").strip()
-                    if not title or title in existing_titles:
+                    if not title:
+                        continue
+                    normalized_difficulty = (item.get("difficulty") or "medium").strip().lower()
+                    if title in existing_by_title:
+                        existing_q = existing_by_title[title]
+                        if (existing_q.difficulty or "").strip().lower() != normalized_difficulty:
+                            existing_q.difficulty = normalized_difficulty
                         continue
 
                     base_slug = item.get("slug") or re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')[:50]
@@ -82,7 +88,7 @@ def seed_database(db=None, clear_existing: bool = False):
                         slug=slug,
                         title=title,
                         category=item.get("category", "data_diagnosis"),
-                        difficulty=item.get("difficulty", "medium"),
+                        difficulty=normalized_difficulty,
                         prompt_text=item.get("prompt_text", ""),
                         context_data=item.get("context_data", ""),
                         ground_truth_notes=item.get("ground_truth_notes", ""),
@@ -95,7 +101,7 @@ def seed_database(db=None, clear_existing: bool = False):
                         reveal_text=item.get("reveal_text"),
                     )
                     db.add(question_obj)
-                    existing_titles.add(title)
+                    existing_by_title[title] = question_obj
                     existing_slugs.add(slug)
                     additional_seeded += 1
 
