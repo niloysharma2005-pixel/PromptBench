@@ -106,6 +106,22 @@ def seed_database(db=None, clear_existing: bool = False):
         else:
             print("No backend/generated_questions.json found. Skipping additional questions.")
 
+        # 3. Backfill slugs for any legacy questions without a slug
+        unslugged = db.query(Question).filter(Question.slug.is_(None)).all()
+        if unslugged:
+            existing_slugs = {row[0] for row in db.query(Question.slug).filter(Question.slug.isnot(None)).all()}
+            for q in unslugged:
+                base_slug = re.sub(r'[^a-z0-9]+', '-', q.title.lower()).strip('-')[:50]
+                slug = base_slug
+                counter = 1
+                while slug in existing_slugs:
+                    slug = f"{base_slug}-{counter}"
+                    counter += 1
+                q.slug = slug
+                existing_slugs.add(slug)
+            db.commit()
+            print(f"Backfilled slugs for {len(unslugged)} existing questions.")
+
         total_questions = db.query(Question).count()
         print(f"Database seeding complete! Total questions in database: {total_questions}")
 
